@@ -6,13 +6,13 @@
 
 ![Mock Mitra Hero](docs/assets/screenshots/hero_landing.png)
 
-**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **NVIDIA NIM** (`nvidia/nemotron-3.5-lightning-30b-a3b`, configurable via `NVIDIA_MODEL`), Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
+**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **Google Gemini (`gemini-2.5-flash`)** (with optional NVIDIA NIM support), Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
 
 ---
 
 ## ✨ Key Features
 
-- 🧠 **AI Technical Strategist**: Powered by NVIDIA NIM (`NVIDIA_MODEL`, default `nvidia/nemotron-3.5-lightning-30b-a3b`) for contextual questioning and macro evaluation.
+- 🧠 **AI Technical Strategist**: Powered by Google Gemini (`gemini-2.5-flash`, with optional NVIDIA NIM fallback) for contextual questioning and macro evaluation.
 - 🎯 **Domain-Specific Tracks**: Tailored tracks for MERN Stack, Backend Engineering, Java Enterprise, and Data Analysis, backed by a curated question bank plus dynamic AI follow-ups.
 - 📊 **Macro Performance Reports**: Final evaluations scored 0–100 across communication, technical depth, confidence, and overall readiness, with persistent history in the Dashboard.
 - 💬 **Intelligent Chat Assistant**: Persistent AI companion (`/bot/chat`) to guide candidates and answer technical questions.
@@ -34,7 +34,7 @@
 graph TD
     User((User)) -->|HTTP| Frontend[React SPA + Nginx Proxy]
     Frontend -->|/users, /api, /bot| Backend[Spring Boot 3 REST API]
-    Backend -->|AI Inference| AI[NVIDIA NIM API]
+    Backend -->|AI Inference| AI[Google Gemini / NVIDIA NIM]
     Backend -->|Persistence| DB[(MongoDB)]
 ```
 
@@ -63,7 +63,7 @@ graph TD
 | **Java 21 / Spring Boot 3.4** | REST API runtime and application core |
 | **Spring Security & JJWT** | Stateless JWT authentication and BCrypt password hashing |
 | **Spring Data MongoDB** | Persistence for users, interview transcripts, reports, and questions |
-| **NVIDIA NIM (`nvidia/nemotron-3.5-lightning-30b-a3b`)** | AI question generation, chatbot responses, and macro scoring |
+| **Google Gemini (`gemini-2.5-flash`) / NVIDIA NIM** | AI question generation, chatbot responses, and macro scoring |
 
 ---
 
@@ -97,7 +97,7 @@ graph TD
 - **Java 21+** (for running Spring Boot locally via `./mvnw`)
 - **Node.js 18+** (for running the React dev server locally)
 - **MongoDB** (local instance or Docker container)
-- **NVIDIA NIM API Key**
+- **Google Gemini API Key** (or NVIDIA NIM API Key)
 
 ### Environment Configuration
 1. **Clone the repository:**
@@ -109,7 +109,7 @@ graph TD
 2. **Configure environment variables:**
    Copy `.env.example` to `.env` in the repository root and set your credentials:
    ```env
-   NVIDIA_API_KEY=your_nvidia_api_key_here
+   GEMINI_API_KEY=your_gemini_api_key_here
    JWT_SECRET=your_long_random_jwt_secret
    MONGO_URI=mongodb://127.0.0.1:27017/mock_mitra
    PORT=8080
