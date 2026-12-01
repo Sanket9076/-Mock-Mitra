@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { HiChatBubbleLeftRight, HiXMark, HiPaperAirplane, HiCpuChip } from 'react-icons/hi2';
+import { HiXMark, HiPaperAirplane, HiCpuChip } from 'react-icons/hi2';
 import http from '../api/http';
 import { API_ENDPOINTS } from '../api/config';
 
