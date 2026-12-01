@@ -1,4 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getInterviewHistory } from '../api/interview';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -142,13 +143,20 @@ const MetricsVisualizer = ({ metrics }: any) => {
 
 // ─── Main Dashboard ──────────────────────────────────────────
 export const Dashboard = () => {
+  const navigate = useNavigate();
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedInterview, setSelectedInterview] = useState<any | null>(null);
   const username = localStorage.getItem('mock_mitra_user') || 'User';
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchHistory(); }, []);
+  useEffect(() => {
+    if (!localStorage.getItem('mock_mitra_token')) {
+      navigate('/login');
+      return;
+    }
+    fetchHistory();
+  }, [navigate]);
 
   const fetchHistory = async () => {
     try {

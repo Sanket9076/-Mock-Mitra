@@ -1,35 +1,24 @@
 # 🤖 Mock Mitra
 ### Elevating Technical Interviews with AI-Driven Intelligence
-![GitHub License](https://img.shields.io/github/license/antigravity/MockMitra?style=for-the-badge&color=7C3AED)
-![GitHub Version](https://img.shields.io/badge/version-2.0.0-A855F7?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.0.0-A855F7?style=for-the-badge)
 ![Deployment](https://img.shields.io/badge/deployment-docker-1E3A8A?style=for-the-badge&logo=docker)
-![Build Status](https://img.shields.io/badge/build-passing-10b981?style=for-the-badge)
+![Backend](https://img.shields.io/badge/Spring_Boot-3.4-6DB33F?style=for-the-badge&logo=springboot)
 
 ![Mock Mitra Hero](docs/assets/screenshots/hero_landing.png)
 
-**Mock Mitra** is a high-rigor, full-stack AI platform designed to bridge the gap between static coding practice and real-world technical interviews. By leveraging the power of **Llama-3.3 (70B Instruct)** via NVIDIA NIM, Mock Mitra provides candidates with a truly adaptive, high-fidelity interview experience that evaluates not just syntax, but architectural logic and professional communication.
-
----
-
-## 🚀 The Problem & Our Mission
-Technical interview preparation is broken. Candidates often spend hundreds of hours on static coding challenges that fail to prepare them for the **dynamic, conversational, and high-pressure** environment of a real technical round.
-
-**Mock Mitra exists to:**
-- Simulate the "Technical Strategist" persona that candidates face at top-tier tech firms.
-- Provide objective, data-driven feedback on technical depth and communication skills.
-- Remove bias from the initial screening process through AI-driven rigor.
+**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **Llama-3.3-70B Instruct** via NVIDIA NIM, Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
 
 ---
 
 ## ✨ Key Features
 
-- 🧠 **AI Technical Strategist**: Powered by Llama-3.3-70b, providing high-rigor, non-linear questioning.
-- 🎯 **Domain-Specific Tracks**: Tailored sessions for MERN, Backend Engineering, Java Enterprise, and Data Analysis.
-- 📊 **Macro Performance Reports**: Comprehensive final evaluations with technical scores, confidence metrics, and personalized improvement plans.
-- 💬 **Intelligent Chat Assistant**: A persistent AI companion to guide users through the platform and answer career-related queries.
-- 🎨 **Premium Aesthetics**: A stunning, futuristic UI built with Framer Motion and UnicornStudio 3D environments.
-- 🔐 **Secure Authentication**: Robust JWT-based security and password hashing with Bcrypt.
-- 🐳 **One-Click Deployment**: Fully containerized environment using Docker and Docker Compose.
+- 🧠 **AI Technical Strategist**: Powered by Llama-3.3-70B via NVIDIA NIM for contextual questioning and macro evaluation.
+- 🎯 **Domain-Specific Tracks**: Tailored tracks for MERN Stack, Backend Engineering, Java Enterprise, and Data Analysis, backed by a curated question bank plus dynamic AI follow-ups.
+- 📊 **Macro Performance Reports**: Final evaluations scored 0–100 across communication, technical depth, confidence, and overall readiness, with persistent history in the Dashboard.
+- 💬 **Intelligent Chat Assistant**: Persistent AI companion (`/bot/chat`) to guide candidates and answer technical questions.
+- 🎨 **Interactive UI**: Built with React, Tailwind CSS, Framer Motion, Spline, and UnicornStudio.
+- 🔐 **Spring Security & JWT**: Stateless JWT authentication and BCrypt password hashing protecting interview endpoints.
+- 🐳 **Docker Compose Deployment**: Containerized MongoDB, Spring Boot API, and Nginx-served React frontend.
 
 ---
 
@@ -39,64 +28,64 @@ Technical interview preparation is broken. Candidates often spend hundreds of ho
 
 ---
 
----
-
 ## 🏗️ Architecture & Workflow
-
-Mock Mitra follows a modern, decoupled architecture designed for scale and low-latency AI responses.
 
 ```mermaid
 graph TD
-    User((User)) -->|HTTPS| Frontend[React Desktop App]
-    Frontend -->|API Requests| Gateway[Nginx Proxy]
-    Gateway -->|Auth / Interview| Backend[Spring Boot REST Server]
-    Backend -->|Model Queries| AI[NVIDIA NIM / Llama-3]
-    Backend -->|Data Persistence| DB[(MongoDB)]
+    User((User)) -->|HTTP| Frontend[React SPA + Nginx Proxy]
+    Frontend -->|/users, /api, /bot| Backend[Spring Boot 3 REST API]
+    Backend -->|Llama-3.3-70B| AI[NVIDIA NIM API]
+    Backend -->|Persistence| DB[(MongoDB)]
 ```
 
 ### The Interview Flow
-1. **Persona Initialization**: The AI adopts the role of a "Mock Mitra Technical Strategist".
-2. **Contextual Questioning**: Questions are generated based on the chosen track and candidate's history to avoid repetition.
-3. **Real-time Interaction**: Candidates provide answers which are buffered and prepared for final analysis.
-4. **Macro Evaluation**: Upon completion, the AI performs a "Deep Scan" of the entire interview history to produce the final score.
+1. **Authentication**: Users register/login via Spring Security (`/users/register`, `/users/login`) and receive a signed JWT.
+2. **Contextual Questioning**: `/api/interview/generate-question` serves track-specific questions without repetition and uses NVIDIA NIM once the track bank is exhausted.
+3. **Speech-to-Text Capture**: Candidates answer via live microphone transcription and webcam preview.
+4. **Macro Evaluation & History**: `/api/interview/submit-and-analyze` evaluates the full Q&A transcript, saves the report to MongoDB, and powers `/api/interview/history/{username}`.
 
 ---
 
 ## 💻 Tech Stack
 
 ### Frontend
-| Tech | Icon | Purpose |
-| :--- | :--- | :--- |
-| **React** | ![React](https://img.shields.io/badge/React-20232A?logo=react) | Core UI components and state management. |
-| **Tailwind CSS** | ![Tailwind](https://img.shields.io/badge/Tailwind-38B2AC?logo=tailwind-css) | Post-modern, utility-first styling for speed and flexibility. |
-| **Framer Motion** | ![Framer](https://img.shields.io/badge/Framer_Motion-0055FF?logo=framer) | High-end micro-interactions and route transitions. |
-| **UnicornStudio** | ![3D](https://img.shields.io/badge/UnicornStudio-7C3AED?logo=three.js) | Dynamic 3D fluid and cubic backgrounds. |
+| Tech | Purpose |
+| :--- | :--- |
+| **React 18 & TypeScript** | Core SPA components, routing, and state management |
+| **Tailwind CSS** | Utility-first dark glassmorphism styling |
+| **Framer Motion** | Animations and transitions |
+| **Spline & UnicornStudio** | Interactive 3D scenes and backgrounds |
+| **Nginx** | Production static hosting and reverse proxy to Spring Boot |
 
 ### Backend
-| Tech | Icon | Purpose |
-| :--- | :--- | :--- |
-| **Java 21 / Spring Boot 3** | ![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?logo=springboot) | Enterprise RESTful service runtime for the interview engine. |
-| **Spring Security & Web** | ![Spring](https://img.shields.io/badge/Spring_Security-6DB33F?logo=springsecurity) | Robust authentication, JWT handling, and API routing. |
-| **MongoDB** | ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb) | Flexible schema storage for users and interview transcripts. |
-| **NVIDIA NIM** | ![AI](https://img.shields.io/badge/NVIDIA_NIM-76B900?logo=nvidia) | Low-latency inference for Llama-3.3-70B model. |
+| Tech | Purpose |
+| :--- | :--- |
+| **Java 21 / Spring Boot 3.4** | REST API runtime and application core |
+| **Spring Security & JJWT** | Stateless JWT authentication and BCrypt password hashing |
+| **Spring Data MongoDB** | Persistence for users, interview transcripts, reports, and questions |
+| **NVIDIA NIM (`meta/llama-3.3-70b-instruct`)** | AI question generation, chatbot responses, and macro scoring |
 
 ---
 
 ## 📂 Folder Structure
 
-```bash
-├── frontend                # React + Tailwind SPA
+```text
+├── frontend                        # React + TypeScript + Tailwind SPA
 │   ├── src
-│   │   ├── Components      # Reusable UI elements (NavBar, Footer, etc.)
-│   │   ├── Pages           # Core screens (Home, Dashboard, Interview)
-│   │   ├── api             # Axios instance and config
-│   │   └── assets          # Images and branding files
-│   └── public              # Static assets and index.html
-├── springboot-backend      # Spring Boot Enterprise Application
-│   ├── src/main/java       # Controllers, Services, Models, Security & Config
-│   └── src/main/resources  # application.properties & benchmarks
-├── docker-compose.yml      # Multi-container orchestration
-└── .env.example            # Environment template
+│   │   ├── api                     # Axios client, auth interceptor & endpoint config
+│   │   ├── Components              # Interview room, Chatbot, NavBar, 3D hero
+│   │   ├── Pages                   # Home, Dashboard, Login, Signup, Contact
+│   │   └── Routes                  # React Router configuration
+│   ├── nginx.conf                  # Reverse proxy for /api, /users, /bot, /questions
+│   └── Dockerfile                  # Multi-stage Node build + Nginx runtime
+├── springboot-backend              # Java 21 / Spring Boot 3 backend
+│   ├── src/main/java/com/mockmitra # Controllers, Services, Models, Security, Config
+│   ├── src/main/resources          # application.properties & data/questions.json
+│   ├── src/test/java/com/mockmitra # Unit & WebMvc security tests
+│   └── Dockerfile                  # Multi-stage Maven build + Temurin 21 JRE runtime
+├── docs                            # Screenshots and demo recording assets
+├── docker-compose.yml              # MongoDB + Spring Boot + Frontend orchestration
+└── .env.example                    # Environment variable template
 ```
 
 ---
@@ -104,81 +93,78 @@ graph TD
 ## 🛠️ Installation & Setup
 
 ### Prerequisites
-- **Node.js** (v18+)
-- **Docker & Docker Compose**
-- **NVIDIA NIM API Key** (or compatible OpenAI-standard endpoint)
+- **Docker & Docker Compose** (for containerized setup)
+- **Java 21+** (for running Spring Boot locally via `./mvnw`)
+- **Node.js 18+** (for running the React dev server locally)
+- **MongoDB** (local instance or Docker container)
+- **NVIDIA NIM API Key**
 
-### Local Configuration
+### Environment Configuration
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/MockMitra.git
-   cd MockMitra
+   git clone https://github.com/Sanket9076/-Mock-Mitra.git
+   cd -Mock-Mitra
    ```
 
-2. **Backend Setup:**
-   Create `node-backend/.env` based on `.env.example`:
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env` in the repository root and set your credentials:
    ```env
+   NVIDIA_API_KEY=your_nvidia_api_key_here
+   JWT_SECRET=your_long_random_jwt_secret
    MONGO_URI=mongodb://127.0.0.1:27017/mock_mitra
-   JWT_SECRET=your_secret_key
-   NVIDIA_API_KEY=your_nvidia_api_key
+   PORT=8080
    ```
-
-3. **Frontend Setup:**
-   Confirm API endpoints in `frontend/src/api/config.ts`.
 
 ---
 
 ## ⚡ Running Locally
 
-### Option 1: Using Docker (Recommended)
-Launch the entire stack with a single command:
+### Option 1: Using Docker Compose (Recommended)
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
-- Frontend: `http://localhost:3000`
-- Backend: `http://localhost:8080`
+- **Frontend (Nginx):** `http://localhost` (port `80`)
+- **Spring Boot Backend:** `http://localhost:8080`
+- **Health Check:** `http://localhost:8080/api/health`
 
-### Option 2: Individual Components
-**Start the Backend:**
+### Option 2: Run Services Individually
+**Start MongoDB** on `127.0.0.1:27017`, then:
+
+**Start the Spring Boot Backend:**
 ```bash
-cd node-backend
-npm install
-node server.js
+cd springboot-backend
+./mvnw spring-boot:run
 ```
+*(On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`)*
 
-**Start the Frontend:**
+**Start the React Frontend:**
 ```bash
 cd frontend
-npm install
+npm install --legacy-peer-deps
 npm start
+```
+- Frontend dev server: `http://localhost:3000`
+- Backend API: `http://localhost:8080`
+
+---
+
+## 🧪 Running Tests
+
+**Backend (JUnit 5 + Spring Security MockMvc):**
+```bash
+cd springboot-backend
+./mvnw test
+```
+
+**Frontend production build check:**
+```bash
+cd frontend
+npm run build
 ```
 
 ---
 
 ## 🛡️ Authentication & Security
-- **Secure Hashing**: Passwords stored using `bcryptjs` with high salt rounds.
-- **JWT Authorization**: Requests to interview endpoints are guarded by JSON Web Tokens.
-- **Relative Path Proxying**: In production, Nginx proxies requests to prevent CORS exposure and mask backend ports.
-
----
-
-## 📈 Roadmap
-- [ ] **Voice Integration**: Real-time STT/TTS for verbal interviews.
-- [ ] **Code Execution**: Integrated sandbox to run and test candidate code snippets.
-- [ ] **Leaderboards**: Competitive ranking based on simulated industry scores.
-- [ ] **Custom AI Personas**: Allow users to choose specific interviewer personalities (e.g., "The Architect", "The HR Specialist").
-
----
-
-## 🤝 Contributing
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for more details. 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/NewFeature`)
-3. Commit your Changes (`git commit -m 'Add some NewFeature'`)
-4. Push to the Branch (`git push origin feature/NewFeature`)
-5. Open a Pull Request
-
----
-
-  Built with ❤️ for the technical community.
-</p>
+- **BCrypt Hashing**: Passwords are hashed using `BCryptPasswordEncoder` (strength 10).
+- **Stateless JWT**: `/api/interview/**` and `/questions/add` require a valid `Authorization: Bearer <token>` header validated by `JwtAuthenticationFilter`.
+- **Reverse Proxy**: In Docker production, Nginx proxies `/api`, `/users`, `/bot`, and `/questions` directly to the Spring Boot container.

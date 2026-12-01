@@ -1,9 +1,9 @@
-name: codegenius
+name: mock-mitra
 
 services:
   database:
-    image: mongo:latest
-    container_name: codegenius-db
+    image: mongo:7
+    container_name: mock-mitra-db
     ports:
       - "27017:27017"
     volumes:
@@ -11,13 +11,14 @@ services:
     restart: always
 
   backend:
-    build: ./node-backend
-    container_name: mock_mitra_api
+    build: ./springboot-backend
+    container_name: mock-mitra-api
     ports:
       - "8080:8080"
     environment:
       - MONGO_URI=mongodb://database:27017/mock_mitra
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
       - PORT=8080
     depends_on:
       - database
@@ -25,7 +26,7 @@ services:
 
   frontend:
     build: ./frontend
-    container_name: codegenius-app
+    container_name: mock-mitra-app
     ports:
       - "80:80"
     depends_on:

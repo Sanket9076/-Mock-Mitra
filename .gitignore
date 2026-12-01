@@ -3,17 +3,23 @@ node_modules/
 .pnp
 .pnp.js
 
-# Testing
+# Testing & Coverage
 coverage/
 
-# Production
+# Production & Build Artifacts
 build/
 dist/
+target/
+*.jar
+!springboot-backend/.mvn/wrapper/maven-wrapper.jar
+*.war
+frontend/build/
+springboot-backend/target/
 
-# Env / Secrets
-.env.development.local
-.env.test.local
-.env.production.local
+# Environment & Secrets
+.env
+.env.*
+!.env.example
 
 # Logs
 *.log
@@ -21,19 +27,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Misc
+# IDE & OS
 .DS_Store
 .vscode/
 .idea/
+*.iml
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# Project specific
-/java-backend
-frontend/build/
-node-backend/.env
-node-backend/data/db/
 config.bat
