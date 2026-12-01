@@ -6,13 +6,13 @@
 
 ![Mock Mitra Hero](docs/assets/screenshots/hero_landing.png)
 
-**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **Llama-3.3-70B Instruct** via NVIDIA NIM, Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
+**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **NVIDIA NIM** (`nvidia/nemotron-3.5-lightning-30b-a3b`, configurable via `NVIDIA_MODEL`), Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
 
 ---
 
 ## ✨ Key Features
 
-- 🧠 **AI Technical Strategist**: Powered by Llama-3.3-70B via NVIDIA NIM for contextual questioning and macro evaluation.
+- 🧠 **AI Technical Strategist**: Powered by NVIDIA NIM (`NVIDIA_MODEL`, default `nvidia/nemotron-3.5-lightning-30b-a3b`) for contextual questioning and macro evaluation.
 - 🎯 **Domain-Specific Tracks**: Tailored tracks for MERN Stack, Backend Engineering, Java Enterprise, and Data Analysis, backed by a curated question bank plus dynamic AI follow-ups.
 - 📊 **Macro Performance Reports**: Final evaluations scored 0–100 across communication, technical depth, confidence, and overall readiness, with persistent history in the Dashboard.
 - 💬 **Intelligent Chat Assistant**: Persistent AI companion (`/bot/chat`) to guide candidates and answer technical questions.
@@ -34,7 +34,7 @@
 graph TD
     User((User)) -->|HTTP| Frontend[React SPA + Nginx Proxy]
     Frontend -->|/users, /api, /bot| Backend[Spring Boot 3 REST API]
-    Backend -->|Llama-3.3-70B| AI[NVIDIA NIM API]
+    Backend -->|AI Inference| AI[NVIDIA NIM API]
     Backend -->|Persistence| DB[(MongoDB)]
 ```
 
@@ -63,7 +63,7 @@ graph TD
 | **Java 21 / Spring Boot 3.4** | REST API runtime and application core |
 | **Spring Security & JJWT** | Stateless JWT authentication and BCrypt password hashing |
 | **Spring Data MongoDB** | Persistence for users, interview transcripts, reports, and questions |
-| **NVIDIA NIM (`meta/llama-3.3-70b-instruct`)** | AI question generation, chatbot responses, and macro scoring |
+| **NVIDIA NIM (`nvidia/nemotron-3.5-lightning-30b-a3b`)** | AI question generation, chatbot responses, and macro scoring |
 
 ---
 
