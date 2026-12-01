@@ -156,6 +156,7 @@ export const Dashboard = () => {
       return;
     }
     fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
 
   const fetchHistory = async () => {

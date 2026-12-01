@@ -1,11 +1,10 @@
 import React, { useEffect, useState, useRef } from "react";
 import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
-import useClipboard from "react-use-clipboard";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Loader } from "./Loader";
 import { generateQuestion, submitAndAnalyze } from "../api/interview";
 import { motion, AnimatePresence } from "framer-motion";
-import { HiCpuChip, HiUserGroup, HiRocketLaunch, HiBolt, HiCheckBadge, HiChartBar, HiXMark, HiVideoCamera, HiClock } from "react-icons/hi2";
+import { HiCpuChip, HiRocketLaunch, HiCheckBadge, HiXMark, HiVideoCamera, HiClock } from "react-icons/hi2";
 import { BsMicFill, BsMicMuteFill } from "react-icons/bs";
 import Webcam from "react-webcam";
 
@@ -136,7 +135,6 @@ export const Interview = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadingText, setLoadingText] = useState<string>("Establishing Encrypted Link...");
   const [isFinalizing, setIsFinalizing] = useState<boolean>(false);
-  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [qnaHistory, setQnaHistory] = useState<QnaRecord[]>([]);
@@ -145,12 +143,10 @@ export const Interview = () => {
   const [timeLeft, setTimeLeft] = useState<number>(60);
   const [currentQuestion, setCurrentQuestion] = useState<QuestionObj | null>(null);
   const [finalReport, setFinalReport] = useState<FinalReportObj | null>(null);
-  const [lastFeedback, setLastFeedback] = useState<FeedbackObj | null>(null);
-  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const isEvaluating = false;
 
   // Score tracker: array of scores as answered
   const [scoreHistory, setScoreHistory] = useState<number[]>([]);
-  const [lastScoreBadge, setLastScoreBadge] = useState<number | null>(null);
   const [globalTimeLeft, setGlobalTimeLeft] = useState<number>(1800); // 30 Minutes
   const transcriptRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +175,7 @@ export const Interview = () => {
       // If time is up, force submission even if silent
       submitAnswer(true); 
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft]);
 
   // Load Initial Question
@@ -383,7 +380,7 @@ export const Interview = () => {
                 <div className="w-full max-w-3xl text-center space-y-8">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/5 border border-white/10">
                       <HiCpuChip className="text-purple-500 text-xs" />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 font-mono">Channel {currentIndex + 1} // Technical Phase</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 font-mono">Channel {currentIndex + 1} {'//'} Technical Phase</span>
                     </div>
                     
                     <h2 className="text-2xl md:text-5xl font-black italic tracking-tight leading-[1.15] text-white line-clamp-6">
