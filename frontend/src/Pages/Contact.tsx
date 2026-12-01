@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
-import { HiEnvelope, HiChatBubbleLeftRight, HiGlobeAlt, HiPaperAirplane, HiCommandLine } from "react-icons/hi2";
+import { HiEnvelope, HiChatBubbleLeftRight, HiGlobeAlt, HiPaperAirplane } from "react-icons/hi2";
 
 export const Contact = () => {
   const [status, setStatus] = useState("");
