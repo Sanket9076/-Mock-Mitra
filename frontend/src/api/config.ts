@@ -1,14 +1,14 @@
 // Centralized API configuration
-// In production (Docker), the frontend is served via Nginx which proxies /api, /users, /bot, and /questions to the Spring Boot backend.
-// In development, the Spring Boot API runs on localhost:8080 by default.
+// - Vercel / decoupled hosting: set REACT_APP_API_URL to your Render backend URL (e.g. https://mock-mitra-api.onrender.com).
+// - Docker / Nginx: leave REACT_APP_API_URL unset in production so relative paths are proxied by Nginx.
+// - Local development: defaults to http://localhost:8080.
 
 const isProduction = process.env.NODE_ENV === 'production';
+const configuredApiUrl = process.env.REACT_APP_API_URL?.trim().replace(/\/+$/, '');
 
-// When in production, use relative paths so the Nginx reverse proxy handles routing.
-// When in development, target localhost:8080 (or REACT_APP_API_URL).
-export const API_BASE_URL = isProduction 
-    ? '' 
-    : (process.env.REACT_APP_API_URL || 'http://localhost:8080');
+export const API_BASE_URL = configuredApiUrl
+    ? configuredApiUrl
+    : (isProduction ? '' : 'http://localhost:8080');
 
 export const API_ENDPOINTS = {
     interview: `${API_BASE_URL}/api/interview`,

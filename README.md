@@ -93,10 +93,10 @@ graph TD
 ## 🛠️ Installation & Setup
 
 ### Prerequisites
-- **Docker & Docker Compose** (for containerized setup)
-- **Java 21+** (for running Spring Boot locally via `./mvnw`)
-- **Node.js 18+** (for running the React dev server locally)
-- **MongoDB** (local instance or Docker container)
+- **Docker & Docker Compose** (optional, for containerized local setup)
+- **Java 21+** (for running the Spring Boot backend locally via `./mvnw`)
+- **Node.js 18+** (only needed to run/build the React frontend locally via `npm`)
+- **MongoDB** (local instance, Docker container, or MongoDB Atlas for cloud deployment)
 - **Google Gemini API Key** (or NVIDIA NIM API Key)
 
 ### Environment Configuration
@@ -145,6 +145,29 @@ npm start
 ```
 - Frontend dev server: `http://localhost:3000`
 - Backend API: `http://localhost:8080`
+
+### Option 3: Deploy to Render (Backend) + Vercel (Frontend)
+
+#### 1. Database (MongoDB Atlas)
+Create a free cluster on [MongoDB Atlas](https://www.mongodb.com/atlas), allow network access (`0.0.0.0/0` for Render), and copy the connection string (`mongodb+srv://...`).
+
+#### 2. Backend on Render (Spring Boot Docker)
+Use the included [render.yaml](render.yaml) Blueprint or create a **Web Service** on Render:
+- **Root Directory:** `springboot-backend`
+- **Runtime:** `Docker` (auto-detects `springboot-backend/Dockerfile`)
+- **Health Check Path:** `/api/health`
+- **Environment Variables:**
+  - `MONGO_URI` = your MongoDB Atlas connection string
+  - `GEMINI_API_KEY` = your Google Gemini API key
+  - `AI_PROVIDER` = `gemini`
+  - `GEMINI_MODEL` = `gemini-2.5-flash`
+  - `JWT_SECRET` = a long random secret string
+
+#### 3. Frontend on Vercel (React)
+Import the repository on Vercel using [frontend/vercel.json](frontend/vercel.json):
+- **Root Directory:** `frontend`
+- **Environment Variables:**
+  - `REACT_APP_API_URL` = your Render backend URL (e.g., `https://mock-mitra-backend.onrender.com`, no trailing slash)
 
 ---
 
