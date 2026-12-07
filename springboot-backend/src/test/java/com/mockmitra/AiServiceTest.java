@@ -2,19 +2,31 @@ package com.mockmitra;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockmitra.service.AiService;
+import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.EvaluationRubric;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.retry.RetryRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class AiServiceTest {
@@ -137,11 +149,150 @@ class AiServiceTest {
         server.expect(times(2), requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-key"))
                 .andRespond(withSuccess(invalidSchemaEnvelope, MediaType.APPLICATION_JSON));
 
-        assertThrows(IllegalStateException.class, () -> service.callJson(
+        assertThrows(AiUnavailableException.class, () -> service.callJson(
                 "Generate one question",
                 EvaluationRubric.questionSchema(),
                 EvaluationRubric::isValidQuestion
         ));
         server.verify();
+    }
+
+    @Test
+    void retriesTransient503AndSucceeds() {
+        RestClient.Builder geminiBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
+        MockRestServiceServer geminiServer = MockRestServiceServer.bindTo(geminiBuilder).build();
+
+        RetryRegistry retryRegistry = fastRetryRegistry(3);
+        AiService service = new AiService(
+                objectMapper,
+                geminiBuilder.build(),
+                RestClient.builder().baseUrl("http://localhost").build(),
+                CircuitBreakerRegistry.ofDefaults(),
+                retryRegistry,
+                "gemini", "test-key", "gemini-2.5-flash", "", ""
+        );
+
+        String okEnvelope = """
+                {"candidates":[{"content":{"parts":[{"text":"Healthy response after retry"}]}}]}""";
+
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-key"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-key"))
+                .andRespond(withSuccess(okEnvelope, MediaType.APPLICATION_JSON));
+
+        String response = service.callText("ping");
+        assertEquals("Healthy response after retry", response);
+        geminiServer.verify();
+    }
+
+    @Test
+    void fallsBackFromGeminiToNvidiaWhenGeminiFails() {
+        RestClient.Builder geminiBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
+        MockRestServiceServer geminiServer = MockRestServiceServer.bindTo(geminiBuilder).build();
+
+        RestClient.Builder nvidiaBuilder = RestClient.builder().baseUrl("https://integrate.api.nvidia.com/v1");
+        MockRestServiceServer nvidiaServer = MockRestServiceServer.bindTo(nvidiaBuilder).build();
+
+        AiService service = new AiService(
+                objectMapper,
+                geminiBuilder.build(),
+                nvidiaBuilder.build(),
+                CircuitBreakerRegistry.ofDefaults(),
+                fastRetryRegistry(1),
+                "auto", "gemini-key", "gemini-2.5-flash", "nvidia-key", "nvidia-model"
+        );
+
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-key"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        String nvidiaResponse = """
+                {"choices":[{"message":{"content":"Answer from NVIDIA NIM fallback"}}]}""";
+        nvidiaServer.expect(requestTo("https://integrate.api.nvidia.com/v1/chat/completions"))
+                .andExpect(header("Authorization", "Bearer nvidia-key"))
+                .andRespond(withSuccess(nvidiaResponse, MediaType.APPLICATION_JSON));
+
+        String result = service.callText("Explain Kafka");
+        assertEquals("Answer from NVIDIA NIM fallback", result);
+        geminiServer.verify();
+        nvidiaServer.verify();
+    }
+
+    @Test
+    void circuitBreakerOpensAfterFailuresAndSkipsGeminiOnSubsequentCall() {
+        RestClient.Builder geminiBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
+        MockRestServiceServer geminiServer = MockRestServiceServer.bindTo(geminiBuilder).build();
+
+        RestClient.Builder nvidiaBuilder = RestClient.builder().baseUrl("https://integrate.api.nvidia.com/v1");
+        MockRestServiceServer nvidiaServer = MockRestServiceServer.bindTo(nvidiaBuilder).build();
+
+        CircuitBreakerRegistry cbRegistry = CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()
+                .slidingWindowSize(4)
+                .minimumNumberOfCalls(2)
+                .failureRateThreshold(50f)
+                .waitDurationInOpenState(Duration.ofSeconds(30))
+                .build());
+
+        AiService service = new AiService(
+                objectMapper,
+                geminiBuilder.build(),
+                nvidiaBuilder.build(),
+                cbRegistry,
+                fastRetryRegistry(1),
+                "auto", "gemini-key", "gemini-2.5-flash", "nvidia-key", "nvidia-model"
+        );
+
+        geminiServer.expect(times(2), requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-key"))
+                .andRespond(withStatus(HttpStatus.BAD_GATEWAY));
+
+        String nvidiaResponse = """
+                {"choices":[{"message":{"content":"Handled by NVIDIA"}}]}""";
+        nvidiaServer.expect(times(3), requestTo("https://integrate.api.nvidia.com/v1/chat/completions"))
+                .andRespond(withSuccess(nvidiaResponse, MediaType.APPLICATION_JSON));
+
+        // First two calls fail on Gemini and trip the circuit breaker (falling back to NVIDIA)
+        assertEquals("Handled by NVIDIA", service.callText("q1"));
+        assertEquals("Handled by NVIDIA", service.callText("q2"));
+        assertEquals(CircuitBreaker.State.OPEN, cbRegistry.circuitBreaker("geminiAi").getState());
+
+        // Third call skips Gemini completely (only 2 expectations on geminiServer) and goes straight to NVIDIA
+        assertEquals("Handled by NVIDIA", service.callText("q3"));
+
+        geminiServer.verify();
+        nvidiaServer.verify();
+    }
+
+    @Test
+    void throwsAiUnavailableExceptionWhenAllProvidersFail() {
+        RestClient.Builder geminiBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
+        MockRestServiceServer geminiServer = MockRestServiceServer.bindTo(geminiBuilder).build();
+
+        RestClient.Builder nvidiaBuilder = RestClient.builder().baseUrl("https://integrate.api.nvidia.com/v1");
+        MockRestServiceServer nvidiaServer = MockRestServiceServer.bindTo(nvidiaBuilder).build();
+
+        AiService service = new AiService(
+                objectMapper,
+                geminiBuilder.build(),
+                nvidiaBuilder.build(),
+                CircuitBreakerRegistry.ofDefaults(),
+                fastRetryRegistry(1),
+                "auto", "gemini-key", "gemini-2.5-flash", "nvidia-key", "nvidia-model"
+        );
+
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-key"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        nvidiaServer.expect(requestTo("https://integrate.api.nvidia.com/v1/chat/completions"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThrows(AiUnavailableException.class, () -> service.callText("test"));
+        geminiServer.verify();
+        nvidiaServer.verify();
+    }
+
+    private RetryRegistry fastRetryRegistry(int maxAttempts) {
+        return RetryRegistry.of(RetryConfig.custom()
+                .maxAttempts(maxAttempts)
+                .intervalFunction(IntervalFunction.of(Duration.ofMillis(5)))
+                .retryOnException(ex -> ex instanceof HttpServerErrorException || ex instanceof ResourceAccessException)
+                .build());
     }
 }

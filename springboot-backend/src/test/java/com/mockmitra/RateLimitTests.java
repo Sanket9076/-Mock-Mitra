@@ -1,0 +1,180 @@
+package com.mockmitra;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mockmitra.config.RateLimitInterceptor;
+import com.mockmitra.config.SecurityConfig;
+import com.mockmitra.config.WebMvcConfig;
+import com.mockmitra.controller.BotController;
+import com.mockmitra.controller.InterviewController;
+import com.mockmitra.repository.InterviewRepository;
+import com.mockmitra.repository.UserRepository;
+import com.mockmitra.security.JwtAuthenticationFilter;
+import com.mockmitra.security.JwtService;
+import com.mockmitra.service.AiService;
+import com.mockmitra.service.InterviewService;
+import com.mockmitra.service.QuestionBankService;
+import com.mockmitra.service.RateLimitService;
+import com.mockmitra.service.RateLimitService.RateLimitDecision;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class RateLimitServiceTest {
+
+    @Test
+    void enforcesSlidingWindowPerKeyAndResetsAfterWindow() {
+        AtomicLong nowMillis = new AtomicLong(1_700_000_000_000L);
+        Clock mutableClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneId.of("UTC");
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return Instant.ofEpochMilli(nowMillis.get());
+            }
+        };
+
+        RateLimitService service = new RateLimitService(true, 2, mutableClock);
+
+        RateLimitDecision d1 = service.checkAndConsume("user:alice");
+        assertTrue(d1.allowed());
+        assertEquals(1, d1.remaining());
+
+        RateLimitDecision d2 = service.checkAndConsume("user:alice");
+        assertTrue(d2.allowed());
+        assertEquals(0, d2.remaining());
+
+        RateLimitDecision d3 = service.checkAndConsume("user:alice");
+        assertFalse(d3.allowed());
+        assertTrue(d3.retryAfterSeconds() >= 1);
+
+        // Separate user has an independent quota
+        assertTrue(service.checkAndConsume("user:bob").allowed());
+
+        // Advance clock past 60s window
+        nowMillis.addAndGet(61_000L);
+        assertTrue(service.checkAndConsume("user:alice").allowed());
+    }
+}
+
+@WebMvcTest({InterviewController.class, BotController.class})
+@Import({
+        SecurityConfig.class,
+        JwtService.class,
+        JwtAuthenticationFilter.class,
+        InterviewService.class,
+        QuestionBankService.class,
+        RateLimitService.class,
+        RateLimitInterceptor.class,
+        WebMvcConfig.class
+})
+@TestPropertySource(properties = {
+        "app.rate-limit.enabled=true",
+        "app.rate-limit.requests-per-minute=2"
+})
+class RateLimitApiTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private AiService aiService;
+
+    @MockitoBean
+    private InterviewRepository interviewRepository;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @Test
+    void returns429WithRetryAfterWhenUserExceedsAiRateLimit() throws Exception {
+        String aliceToken = jwtService.generateToken("u-1", "Alice", "alice@example.com");
+        String bobToken = jwtService.generateToken("u-2", "Bob", "bob@example.com");
+
+        String body = objectMapper.writeValueAsString(Map.of(
+                "techStack", "java",
+                "section", "Technical",
+                "difficulty", "Easy",
+                "history", List.of()
+        ));
+
+        mockMvc.perform(post("/api/interview/generate-question")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-RateLimit-Remaining", "1"));
+
+        mockMvc.perform(post("/api/interview/generate-question")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-RateLimit-Remaining", "0"));
+
+        mockMvc.perform(post("/api/interview/generate-question")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.error").exists())
+                .andExpect(jsonPath("$.retryAfterSeconds").isNumber());
+
+        // Bob has his own independent user limit
+        mockMvc.perform(post("/api/interview/generate-question")
+                        .header("Authorization", "Bearer " + bobToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
+
+        // Public chatbot endpoint also enforces rate limiting cleanly
+        when(aiService.callText(anyString())).thenReturn("Hi");
+        mockMvc.perform(post("/bot/chat")
+                        .header("X-Forwarded-For", "198.51.100.10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "hi"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/bot/chat")
+                        .header("X-Forwarded-For", "198.51.100.10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "hi again"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/bot/chat")
+                        .header("X-Forwarded-For", "198.51.100.10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "third"))))
+                .andExpect(status().isTooManyRequests());
+    }
+}

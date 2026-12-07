@@ -65,17 +65,31 @@ public class InterviewService {
                 .formatted(difficulty, techStack, section, toJson(history), crossQuestionClause, section, difficulty);
 
         try {
-            return aiService.callJson(
+            Map<String, Object> generated = aiService.callJson(
                     prompt,
                     EvaluationRubric.questionSchema(),
                     EvaluationRubric::isValidQuestion
             );
+            Map<String, Object> result = new HashMap<>(generated);
+            result.putIfAbsent("source", "ai");
+            result.putIfAbsent("degraded", false);
+            return result;
         } catch (Exception e) {
-            log.warn("AI question generation failed, using fallback: {}", e.getMessage());
+            log.warn("AI question generation failed, falling back to curated question bank: {}", e.getMessage());
+            Optional<BankQuestion> crossTrackFallback = pickFallbackBankQuestion(techStack, history);
             Map<String, Object> fallback = new HashMap<>();
             fallback.put("section", section);
-            fallback.put("difficulty", difficulty);
-            fallback.put("question", "Describe a complex architectural challenge you solved using " + techStack + ".");
+            if (crossTrackFallback.isPresent()) {
+                BankQuestion q = crossTrackFallback.get();
+                fallback.put("difficulty", defaultIfBlank(q.level(), difficulty));
+                fallback.put("question", q.question());
+                fallback.put("source", "curated-bank-fallback");
+            } else {
+                fallback.put("difficulty", difficulty);
+                fallback.put("question", "Describe a complex architectural challenge you solved using " + techStack + ".");
+                fallback.put("source", "static-fallback");
+            }
+            fallback.put("degraded", true);
             return fallback;
         }
     }
@@ -116,6 +130,7 @@ public class InterviewService {
                     EvaluationRubric::isValidFinalReport
             );
             Map<String, Object> report = EvaluationRubric.normalizeFinalReport(rawReport);
+            report.put("degraded", false);
             int overallScore = EvaluationRubric.clampScore(report.get("overall_score"));
 
             mergeQuestionFeedbackIntoHistory(qnaHistory, report);
@@ -234,7 +249,20 @@ public class InterviewService {
         fallback.put("weak_areas", List.of("AI service unavailable. Detailed analysis could not be generated."));
         fallback.put("improvement_plan", List.of("Verify AI API key configuration and submit again."));
         fallback.put("personalized_tips", List.of("The AI service encountered an issue generating your macro analysis."));
+        fallback.put("degraded", true);
+        fallback.put("degraded_reason", "AI evaluation is temporarily unavailable. Your answers are saved; please retry analysis shortly.");
         return fallback;
+    }
+
+    private Optional<BankQuestion> pickFallbackBankQuestion(String primaryTrack, List<String> history) {
+        List<String> categories = List.of("backend", "mern", "java", "data_analyst");
+        for (String category : categories) {
+            Optional<BankQuestion> candidate = questionBankService.pickQuestion(category, history);
+            if (candidate.isPresent()) {
+                return candidate;
+            }
+        }
+        return questionBankService.pickQuestion(primaryTrack, history);
     }
 
     private String toJson(Object value) {

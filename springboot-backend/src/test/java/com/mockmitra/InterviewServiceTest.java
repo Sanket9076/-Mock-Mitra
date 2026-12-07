@@ -2,9 +2,11 @@ package com.mockmitra;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockmitra.model.Interview;
+import com.mockmitra.model.InterviewDtos.GenerateQuestionRequest;
 import com.mockmitra.model.InterviewDtos.SubmitInterviewRequest;
 import com.mockmitra.repository.InterviewRepository;
 import com.mockmitra.service.AiService;
+import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.InterviewService;
 import com.mockmitra.service.QuestionBankService;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ class InterviewServiceTest {
     @BeforeEach
     void setUp() {
         QuestionBankService bankService = new QuestionBankService(new ObjectMapper());
+        bankService.loadQuestionBank();
         interviewService = new InterviewService(bankService, aiService, interviewRepository, new ObjectMapper());
     }
 
@@ -84,6 +87,7 @@ class InterviewServiceTest {
         Map<String, Object> result = interviewService.submitAndAnalyze(request);
 
         assertEquals(100, result.get("overall_score"));
+        assertEquals(false, result.get("degraded"));
         Map<String, Object> metrics = (Map<String, Object>) result.get("metrics");
         assertEquals(84, metrics.get("technical_depth"));
         assertEquals(84, metrics.get("technical"));
@@ -139,6 +143,28 @@ class InterviewServiceTest {
 
         Map<String, Object> result = interviewService.submitAndAnalyze(request);
         assertEquals(0, result.get("overall_score"));
+        assertEquals(true, result.get("degraded"));
+        assertNotNull(result.get("degraded_reason"));
         assertInstanceOf(List.class, result.get("question_feedback"));
+    }
+
+    @Test
+    void generateQuestionFallsBackToCuratedBankWhenAiIsUnavailable() {
+        when(aiService.callJson(anyString(), any(), any()))
+                .thenThrow(new AiUnavailableException("All AI providers unavailable"));
+
+        GenerateQuestionRequest request = new GenerateQuestionRequest(
+                "Rust Systems",
+                "Technical",
+                "Medium",
+                List.of(),
+                null
+        );
+
+        Map<String, Object> result = interviewService.generateQuestion(request);
+        assertEquals(true, result.get("degraded"));
+        assertEquals("curated-bank-fallback", result.get("source"));
+        assertNotNull(result.get("question"));
+        assertFalse(String.valueOf(result.get("question")).isBlank());
     }
 }

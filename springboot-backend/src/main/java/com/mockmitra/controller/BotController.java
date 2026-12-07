@@ -2,6 +2,7 @@ package com.mockmitra.controller;
 
 import com.mockmitra.model.InterviewDtos.ChatRequest;
 import com.mockmitra.service.AiService;
+import com.mockmitra.service.AiUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -43,10 +44,14 @@ public class BotController {
             String raw = aiService.callText(fullPrompt);
             String cleaned = raw.replaceFirst("(?i)^(Assistant|Bot):\\s*", "").trim();
             return ResponseEntity.ok(cleaned);
+        } catch (AiUnavailableException e) {
+            log.warn("Chatbot AI unavailable: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("AI assistant is temporarily busy or unavailable. Please try again in a moment.");
         } catch (Exception e) {
             log.error("Chatbot AI error: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body("I'm experiencing a high volume of requests. Please verify the AI API key and try again shortly.");
+                    .body("AI assistant is temporarily busy or unavailable. Please try again in a moment.");
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.mockmitra;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mockmitra.config.RateLimitInterceptor;
 import com.mockmitra.config.SecurityConfig;
+import com.mockmitra.config.WebMvcConfig;
 import com.mockmitra.controller.BotController;
 import com.mockmitra.controller.HealthController;
 import com.mockmitra.controller.InterviewController;
@@ -15,14 +17,17 @@ import com.mockmitra.repository.UserRepository;
 import com.mockmitra.security.JwtAuthenticationFilter;
 import com.mockmitra.security.JwtService;
 import com.mockmitra.service.AiService;
+import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.InterviewService;
 import com.mockmitra.service.QuestionBankService;
+import com.mockmitra.service.RateLimitService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -49,8 +54,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         JwtService.class,
         JwtAuthenticationFilter.class,
         InterviewService.class,
-        QuestionBankService.class
+        QuestionBankService.class,
+        RateLimitService.class,
+        RateLimitInterceptor.class,
+        WebMvcConfig.class
 })
+@TestPropertySource(properties = "app.rate-limit.requests-per-minute=100")
 class InterviewApiTests {
 
     @Autowired
@@ -228,5 +237,33 @@ class InterviewApiTests {
                         .content(objectMapper.writeValueAsString(Map.of("prompt", "Any tips?"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Focus on time complexity first."));
+    }
+
+    @Test
+    void evaluateAnswerReturns503JsonWhenAiIsUnavailable() throws Exception {
+        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        when(aiService.callJson(anyString(), any(), any()))
+                .thenThrow(new AiUnavailableException("All AI providers are currently unavailable."));
+
+        mockMvc.perform(post("/api/interview/evaluate-answer")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "question", "What is CAP theorem?",
+                                "answer", "Consistency, Availability, Partition tolerance."
+                        ))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("All AI providers are currently unavailable."));
+    }
+
+    @Test
+    void botChatReturns503FriendlyMessageWhenAiUnavailable() throws Exception {
+        when(aiService.callText(anyString())).thenThrow(new AiUnavailableException("No provider"));
+
+        mockMvc.perform(post("/bot/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "Hello"))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string("AI assistant is temporarily busy or unavailable. Please try again in a moment."));
     }
 }

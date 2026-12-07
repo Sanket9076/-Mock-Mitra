@@ -2,6 +2,12 @@ package com.mockmitra.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mockmitra.config.ResilienceConfig;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,11 +18,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 @Service
 public class AiService {
@@ -26,6 +34,10 @@ public class AiService {
     private final ObjectMapper objectMapper;
     private final RestClient geminiClient;
     private final RestClient nvidiaClient;
+    private final CircuitBreaker geminiCircuitBreaker;
+    private final CircuitBreaker nvidiaCircuitBreaker;
+    private final Retry geminiRetry;
+    private final Retry nvidiaRetry;
     private final String provider;
     private final String geminiApiKey;
     private final String geminiModel;
@@ -35,7 +47,11 @@ public class AiService {
     @Autowired
     public AiService(
             ObjectMapper objectMapper,
+            CircuitBreakerRegistry circuitBreakerRegistry,
+            RetryRegistry retryRegistry,
             @Value("${app.ai.provider:auto}") String provider,
+            @Value("${app.ai.connect-timeout-ms:10000}") int connectTimeoutMs,
+            @Value("${app.ai.read-timeout-ms:30000}") int readTimeoutMs,
             @Value("${app.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String geminiBaseUrl,
             @Value("${app.ai.gemini.api-key:}") String geminiApiKey,
             @Value("${app.ai.gemini.model:gemini-2.5-flash}") String geminiModel,
@@ -44,8 +60,10 @@ public class AiService {
             @Value("${app.ai.nvidia.model:nvidia/nemotron-3.5-lightning-30b-a3b}") String nvidiaModel) {
         this(
                 objectMapper,
-                defaultBuilder(geminiBaseUrl).build(),
-                defaultBuilder(nvidiaBaseUrl).build(),
+                defaultBuilder(geminiBaseUrl, connectTimeoutMs, readTimeoutMs).build(),
+                defaultBuilder(nvidiaBaseUrl, connectTimeoutMs, readTimeoutMs).build(),
+                circuitBreakerRegistry,
+                retryRegistry,
                 provider,
                 geminiApiKey,
                 geminiModel,
@@ -63,9 +81,38 @@ public class AiService {
             String geminiModel,
             String nvidiaApiKey,
             String nvidiaModel) {
+        this(
+                objectMapper,
+                geminiClient,
+                nvidiaClient,
+                new ResilienceConfig().circuitBreakerRegistry(),
+                new ResilienceConfig().retryRegistry(),
+                provider,
+                geminiApiKey,
+                geminiModel,
+                nvidiaApiKey,
+                nvidiaModel
+        );
+    }
+
+    public AiService(
+            ObjectMapper objectMapper,
+            RestClient geminiClient,
+            RestClient nvidiaClient,
+            CircuitBreakerRegistry circuitBreakerRegistry,
+            RetryRegistry retryRegistry,
+            String provider,
+            String geminiApiKey,
+            String geminiModel,
+            String nvidiaApiKey,
+            String nvidiaModel) {
         this.objectMapper = objectMapper;
         this.geminiClient = geminiClient;
         this.nvidiaClient = nvidiaClient;
+        this.geminiCircuitBreaker = circuitBreakerRegistry.circuitBreaker("geminiAi");
+        this.nvidiaCircuitBreaker = circuitBreakerRegistry.circuitBreaker("nvidiaAi");
+        this.geminiRetry = retryRegistry.retry("geminiRetry");
+        this.nvidiaRetry = retryRegistry.retry("nvidiaRetry");
         this.provider = provider != null ? provider.trim().toLowerCase(Locale.ROOT) : "auto";
         this.geminiApiKey = geminiApiKey != null ? geminiApiKey.trim() : "";
         this.geminiModel = geminiModel;
@@ -73,17 +120,17 @@ public class AiService {
         this.nvidiaModel = nvidiaModel;
     }
 
-    private static RestClient.Builder defaultBuilder(String baseUrl) {
+    private static RestClient.Builder defaultBuilder(String baseUrl, int connectTimeoutMs, int readTimeoutMs) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout((int) Duration.ofSeconds(15).toMillis());
-        requestFactory.setReadTimeout((int) Duration.ofSeconds(60).toMillis());
+        requestFactory.setConnectTimeout((int) Duration.ofMillis(Math.max(1000, connectTimeoutMs)).toMillis());
+        requestFactory.setReadTimeout((int) Duration.ofMillis(Math.max(1000, readTimeoutMs)).toMillis());
         return RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory);
     }
 
     public String callText(String prompt) {
-        return dispatch(prompt, false, null);
+        return dispatchWithFallback(prompt, false, null);
     }
 
     public Map<String, Object> callJson(String prompt) {
@@ -96,7 +143,7 @@ public class AiService {
             Predicate<Map<String, Object>> validator) {
         String currentPrompt = prompt;
         for (int attempt = 0; attempt < 2; attempt++) {
-            String raw = dispatch(currentPrompt, true, responseSchema);
+            String raw = dispatchWithFallback(currentPrompt, true, responseSchema);
             Map<String, Object> parsed = extractJson(raw);
             if (parsed != null && (validator == null || validator.test(parsed))) {
                 return parsed;
@@ -107,38 +154,74 @@ public class AiService {
                         + "Return ONLY a single valid JSON object matching the exact schema with all required fields.";
             }
         }
-        throw new IllegalStateException("AI response failed JSON schema validation after retry");
+        throw new AiUnavailableException("AI response failed JSON schema validation after retry");
     }
 
     public String resolveActiveProvider() {
-        if ("gemini".equals(provider)) {
-            return "gemini";
-        }
-        if ("nvidia".equals(provider)) {
-            return "nvidia";
-        }
-        if (!geminiApiKey.isEmpty()) {
-            return "gemini";
-        }
-        if (!nvidiaApiKey.isEmpty()) {
-            return "nvidia";
-        }
-        return "none";
+        List<String> chain = resolveFallbackChain();
+        return chain.isEmpty() ? "none" : chain.get(0);
     }
 
-    private String dispatch(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
-        String active = resolveActiveProvider();
-        return switch (active) {
-            case "gemini" -> invokeGemini(prompt, jsonMode, responseSchema);
-            case "nvidia" -> invokeNvidia(prompt, jsonMode);
-            default -> throw new IllegalStateException("No AI API key configured (set GEMINI_API_KEY or NVIDIA_API_KEY)");
-        };
+    public List<String> resolveFallbackChain() {
+        List<String> chain = new ArrayList<>();
+        if ("nvidia".equals(provider)) {
+            if (!nvidiaApiKey.isEmpty()) chain.add("nvidia");
+            if (!geminiApiKey.isEmpty()) chain.add("gemini");
+        } else {
+            if (!geminiApiKey.isEmpty()) chain.add("gemini");
+            if (!nvidiaApiKey.isEmpty()) chain.add("nvidia");
+        }
+        return chain;
+    }
+
+    private String dispatchWithFallback(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
+        List<String> chain = resolveFallbackChain();
+        if (chain.isEmpty()) {
+            throw new AiUnavailableException("No AI API key configured (set GEMINI_API_KEY or NVIDIA_API_KEY)");
+        }
+
+        Throwable lastError = null;
+        for (String target : chain) {
+            try {
+                return executeWithResilience(target, prompt, jsonMode, responseSchema);
+            } catch (CallNotPermittedException openEx) {
+                log.warn("Circuit breaker OPEN for provider {}, trying next fallback.", target);
+                lastError = openEx;
+            } catch (Exception ex) {
+                log.warn("Provider {} failed ({}), trying next fallback if available.", target, ex.getMessage());
+                lastError = ex;
+            }
+        }
+
+        throw new AiUnavailableException(
+                "All AI providers are currently unavailable. Please try again shortly.",
+                lastError
+        );
+    }
+
+    private String executeWithResilience(
+            String target,
+            String prompt,
+            boolean jsonMode,
+            Map<String, Object> responseSchema) {
+        if ("gemini".equals(target)) {
+            Supplier<String> retrySupplier = Retry.decorateSupplier(
+                    geminiRetry,
+                    () -> invokeGemini(prompt, jsonMode, responseSchema)
+            );
+            return CircuitBreaker.decorateSupplier(geminiCircuitBreaker, retrySupplier).get();
+        }
+        Supplier<String> retrySupplier = Retry.decorateSupplier(
+                nvidiaRetry,
+                () -> invokeNvidia(prompt, jsonMode)
+        );
+        return CircuitBreaker.decorateSupplier(nvidiaCircuitBreaker, retrySupplier).get();
     }
 
     @SuppressWarnings("unchecked")
     private String invokeGemini(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
         if (geminiApiKey.isEmpty()) {
-            throw new IllegalStateException("GEMINI_API_KEY is not configured");
+            throw new AiUnavailableException("GEMINI_API_KEY is not configured");
         }
 
         Map<String, Object> genConfig = new HashMap<>();
@@ -185,7 +268,7 @@ public class AiService {
     @SuppressWarnings("unchecked")
     private String invokeNvidia(String prompt, boolean jsonMode) {
         if (nvidiaApiKey.isEmpty()) {
-            throw new IllegalStateException("NVIDIA_API_KEY is not configured");
+            throw new AiUnavailableException("NVIDIA_API_KEY is not configured");
         }
 
         Map<String, Object> body = new HashMap<>();
