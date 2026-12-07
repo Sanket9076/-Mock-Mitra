@@ -11,9 +11,11 @@ import {
   ResumeProfile
 } from "../api/resume";
 import { motion, AnimatePresence } from "framer-motion";
-import { HiCpuChip, HiRocketLaunch, HiCheckBadge, HiXMark, HiVideoCamera, HiClock } from "react-icons/hi2";
+import { HiCpuChip, HiRocketLaunch, HiCheckBadge, HiXMark, HiVideoCamera, HiClock, HiCodeBracket } from "react-icons/hi2";
 import { BsMicFill, BsMicMuteFill } from "react-icons/bs";
 import Webcam from "react-webcam";
+import { CodingRoundPanel } from "./CodingRoundPanel";
+import { CodingReviewObj, CodingSubmissionPayload } from "../api/coding";
 
 // --- SUB-COMPONENTS ---
 
@@ -104,6 +106,7 @@ type FinalReportObj = {
     comments: string;
   }[];
   question_feedback?: QuestionFeedbackObj[];
+  coding_review?: CodingReviewObj;
   weak_areas: string[]; 
   improvement_plan: string[]; 
   personalized_tips: string[];
@@ -169,6 +172,8 @@ export const Interview = () => {
   const [lastSubmittedHistory, setLastSubmittedHistory] = useState<QnaRecord[]>([]);
   const [resumeProfile, setResumeProfile] = useState<ResumeProfile | null>(() => getCachedResumeProfile());
   const [resumeClearedNotice, setResumeClearedNotice] = useState<boolean>(false);
+  const [activeRound, setActiveRound] = useState<'qa' | 'coding'>('qa');
+  const [codingSubmission, setCodingSubmission] = useState<CodingSubmissionPayload | null>(null);
   const isEvaluating = false;
 
   // Score tracker: array of scores as answered
@@ -180,13 +185,13 @@ export const Interview = () => {
 
   // Timer Logic
   useEffect(() => {
-    if (isLoading || isFinalizing) return;
+    if (isLoading || isFinalizing || activeRound === 'coding') return;
     const timer = setInterval(() => {
         setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
         setGlobalTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isLoading, isFinalizing]);
+  }, [isLoading, isFinalizing, activeRound]);
 
   // Auto-scroll transcript
   useEffect(() => {
@@ -353,16 +358,17 @@ export const Interview = () => {
     }
   };
 
-  const handleFinalSubmission = async (fullHistory: QnaRecord[]) => {
+  const handleFinalSubmission = async (fullHistory: QnaRecord[], overrideCoding?: CodingSubmissionPayload | null) => {
       setIsFinalizing(true);
       setIsLoading(true);
       setReportError(null);
       setLastSubmittedHistory(fullHistory);
+      const effectiveCoding = overrideCoding !== undefined ? overrideCoding : codingSubmission;
       setLoadingText("Compiling overall performance evaluation...");
       try {
           const username = localStorage.getItem('mock_mitra_user') || 'Anonymous';
-          // Send all QnAs to backend for macro evaluation and storage
-          const report = await submitAndAnalyze(username, techStack, fullHistory);
+          // Send all QnAs (and optional coding submission) to backend for macro evaluation and storage
+          const report = await submitAndAnalyze(username, techStack, fullHistory, effectiveCoding || undefined);
           setFinalReport(report);
           if (isResumeTrack) {
               clearCachedResumeProfile();
@@ -418,7 +424,24 @@ export const Interview = () => {
           })}
         </div>
         
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4">
+           <button
+             type="button"
+             onClick={() => setActiveRound(prev => prev === 'qa' ? 'coding' : 'qa')}
+             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+               activeRound === 'coding'
+                 ? 'bg-purple-600 text-white border-purple-400'
+                 : 'bg-white/5 text-purple-300 border-purple-500/30 hover:bg-purple-600/20'
+             }`}
+           >
+             <HiCodeBracket className="text-sm" />
+             {activeRound === 'coding'
+               ? 'Voice Q&A'
+               : codingSubmission
+                 ? `Coding (${codingSubmission.passedCount}/${codingSubmission.totalCount})`
+                 : 'Coding Round'}
+           </button>
+
            {/* GLOBAL TIMER */}
            <div className="flex flex-col items-end">
               <span className="text-[9px] uppercase font-black text-gray-600 tracking-widest leading-none mb-1">Total Remaining</span>
@@ -443,7 +466,22 @@ export const Interview = () => {
         </div>
       </header>
 
-      {/* MAIN CONTENT AREA: NO SCROLL */}
+      {/* MAIN CONTENT AREA */}
+      {activeRound === 'coding' ? (
+        <CodingRoundPanel
+          track={focusTrack || resumeProfile?.targetTrack || techStack}
+          savedSubmission={codingSubmission}
+          onSaveSubmission={(sub) => {
+            setCodingSubmission(sub);
+            setStatusMessage(`Saved coding solution (${sub.passedCount}/${sub.totalCount} tests passed).`);
+          }}
+          onBackToQna={() => setActiveRound('qa')}
+          onCompleteAndFinish={(sub) => {
+            setCodingSubmission(sub);
+            handleFinalSubmission(qnaHistory, sub);
+          }}
+        />
+      ) : (
       <main className="flex-1 p-4 grid grid-cols-12 gap-4 overflow-hidden">
         
         {/* LEFT: INTERVIEWER & QUESTION */}
@@ -563,6 +601,7 @@ export const Interview = () => {
             </div>
         </div>
       </main>
+      )}
 
       {/* FINAL REPORT OVERLAY */}
       <AnimatePresence>
@@ -631,6 +670,74 @@ export const Interview = () => {
                                     ))}
                                 </div>
                             </div>
+
+                            {/* CODING ROUND REVIEW */}
+                            {finalReport.coding_review && (
+                              <div className="bg-[#121212] border border-purple-500/25 rounded-[2.5rem] p-10 shadow-2xl space-y-6">
+                                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-6">
+                                  <div className="flex items-center gap-3">
+                                    <HiCodeBracket className="text-purple-400 text-3xl" />
+                                    <div>
+                                      <h3 className="text-2xl font-bold text-white tracking-tight">Coding Round Assessment</h3>
+                                      <p className="text-xs text-gray-400 mt-0.5">
+                                        {finalReport.coding_review.problem_title} ({finalReport.coding_review.language})
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+                                    <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                      Tests: {finalReport.coding_review.passed_tests}/{finalReport.coding_review.total_tests} Passed
+                                    </span>
+                                    <span className="px-3 py-1 rounded-full bg-white/5 text-gray-300 border border-white/10">
+                                      Avg Runtime: {finalReport.coding_review.avg_runtime_ms} ms
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                  <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Code Correctness</p>
+                                    <p className="text-2xl font-black text-emerald-400 mt-1">{finalReport.coding_review.code_correctness}/100</p>
+                                  </div>
+                                  <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Approach Quality</p>
+                                    <p className="text-2xl font-black text-purple-400 mt-1">{finalReport.coding_review.approach_quality}/100</p>
+                                  </div>
+                                  <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Code Style</p>
+                                    <p className="text-2xl font-black text-cyan-400 mt-1">{finalReport.coding_review.style_score}/100</p>
+                                  </div>
+                                </div>
+
+                                <div className="p-5 rounded-2xl bg-black/40 border border-white/5 text-xs space-y-2">
+                                  <div className="flex flex-wrap gap-6 font-mono text-purple-300">
+                                    <span>Time: {finalReport.coding_review.time_complexity}</span>
+                                    <span>Space: {finalReport.coding_review.space_complexity}</span>
+                                  </div>
+                                  <p className="text-gray-300">{finalReport.coding_review.complexity_review}</p>
+                                  <p className="text-gray-200 font-semibold pt-1">{finalReport.coding_review.review_summary}</p>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                                  {finalReport.coding_review.style_feedback && finalReport.coding_review.style_feedback.length > 0 && (
+                                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5">
+                                      <p className="font-black uppercase tracking-widest text-cyan-400 mb-2">Style & Structure Feedback</p>
+                                      <ul className="list-disc list-inside text-gray-300 space-y-1">
+                                        {finalReport.coding_review.style_feedback.map((sf, idx) => <li key={idx}>{sf}</li>)}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  {finalReport.coding_review.improvements && finalReport.coding_review.improvements.length > 0 && (
+                                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5">
+                                      <p className="font-black uppercase tracking-widest text-amber-400 mb-2">Suggested Improvements</p>
+                                      <ul className="list-disc list-inside text-gray-300 space-y-1">
+                                        {finalReport.coding_review.improvements.map((imp, idx) => <li key={idx}>{imp}</li>)}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
 
                             {/* PER-QUESTION FEEDBACK */}
                             {finalReport.question_feedback && finalReport.question_feedback.length > 0 && (

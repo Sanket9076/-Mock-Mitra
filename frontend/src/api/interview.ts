@@ -24,11 +24,17 @@ export const generateQuestion = async (
   return response.data;
 };
 
-export const submitAndAnalyze = async (username: string, techStack: string, qnaHistory: any[]) => {
+export const submitAndAnalyze = async (
+  username: string,
+  techStack: string,
+  qnaHistory: any[],
+  codingSubmission?: any
+) => {
   const response = await http.post(`${BASE_URL}/submit-and-analyze`, {
     username,
     techStack,
-    qnaHistory
+    qnaHistory,
+    codingSubmission
   });
   return response.data;
 };

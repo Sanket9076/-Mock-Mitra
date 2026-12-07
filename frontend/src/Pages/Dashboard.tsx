@@ -447,6 +447,42 @@ export const Dashboard = () => {
                         </div>
                       )}
 
+                      {/* Coding Round Review */}
+                      {selectedInterview.finalReport?.coding_review && (
+                        <div className="rounded-[2rem] p-8 space-y-4"
+                          style={{ background: 'rgba(124, 58, 237, 0.06)', border: '1px solid rgba(124, 58, 237, 0.2)' }}>
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#A855F7]">
+                              Coding Round: {selectedInterview.finalReport.coding_review.problem_title} ({selectedInterview.finalReport.coding_review.language})
+                            </h3>
+                            <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              Tests {selectedInterview.finalReport.coding_review.passed_tests}/{selectedInterview.finalReport.coding_review.total_tests} · {selectedInterview.finalReport.coding_review.avg_runtime_ms} ms
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                              <div className="text-gray-400 uppercase text-[10px] font-bold">Correctness</div>
+                              <div className="text-xl font-black text-emerald-400 mt-1">{selectedInterview.finalReport.coding_review.code_correctness}/100</div>
+                            </div>
+                            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                              <div className="text-gray-400 uppercase text-[10px] font-bold">Approach Quality</div>
+                              <div className="text-xl font-black text-purple-300 mt-1">{selectedInterview.finalReport.coding_review.approach_quality}/100</div>
+                            </div>
+                            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                              <div className="text-gray-400 uppercase text-[10px] font-bold">Complexity (T / S)</div>
+                              <div className="text-sm font-mono font-bold text-cyan-300 mt-2">
+                                {selectedInterview.finalReport.coding_review.time_complexity} / {selectedInterview.finalReport.coding_review.space_complexity}
+                              </div>
+                            </div>
+                          </div>
+                          {selectedInterview.finalReport.coding_review.review_summary && (
+                            <p className="text-xs text-gray-300 leading-relaxed">
+                              {selectedInterview.finalReport.coding_review.review_summary}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       {/* Q&A Breakdown */}
                       <div className="space-y-6">
                         <div className="flex items-center justify-between px-2">
