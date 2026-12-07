@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +65,11 @@ public class InterviewService {
                 .formatted(difficulty, techStack, section, toJson(history), crossQuestionClause, section, difficulty);
 
         try {
-            return aiService.callJson(prompt);
+            return aiService.callJson(
+                    prompt,
+                    EvaluationRubric.questionSchema(),
+                    EvaluationRubric::isValidQuestion
+            );
         } catch (Exception e) {
             log.warn("AI question generation failed, using fallback: {}", e.getMessage());
             Map<String, Object> fallback = new HashMap<>();
@@ -78,46 +83,50 @@ public class InterviewService {
     public Map<String, Object> submitAndAnalyze(SubmitInterviewRequest req) {
         String username = defaultIfBlank(req.username(), "Anonymous");
         String techStack = defaultIfBlank(req.techStack(), "General");
-        List<Map<String, Object>> qnaHistory = req.qnaHistory() != null ? req.qnaHistory() : List.of();
+        List<Map<String, Object>> qnaHistory = copyQnaHistory(req.qnaHistory());
 
         Interview interview = new Interview(username, techStack, 0, qnaHistory, null);
         interview = interviewRepository.save(interview);
 
         String prompt = """
                 ### ROLE: THE MOCK MITRA TECHNICAL STRATEGIST
-                You are an elite, high-rigor Technical Interviewer. Evaluate this entire interview history based on pure logic, technical depth, and correctness.
+                You are an elite, calibrated Technical Interviewer evaluating a %s candidate.
+                Apply the fixed rubric below strictly and consistently. Ignore polite filler phrases.
+                Unanswered, blank, or "[TIMEOUT / NO RESPONSE]" answers MUST score 0 on correctness, technical_depth, and confidence.
 
+                %s
                 ### INTERVIEW HISTORY (QUESTIONS & ANSWERS):
                 %s
 
-                ### EVALUATION LOGIC:
-                1. THE FLUFF FILTER: Ignore polite filler phrases. Only analyze technical content. Penalize factual errors strictly.
-                2. MACRO EVALUATION: Evaluate architectural reasoning, clarity, and accuracy.
-                3. SCORING: Provide strict scores from 0 to 100 for communication, technical, confidence, and overall. Unanswered or timed-out questions count as 0.
-
-                ### OUTPUT FORMAT (MANDATORY JSON ONLY):
-                {
-                  "overall_score": 0,
-                  "metrics": { "communication": 0, "technical": 0, "confidence": 0, "overall": 0 },
-                  "section_analysis": [
-                    { "section_name": "Technical", "score": 0, "comments": "Provide a blunt, 2-sentence technical critique of their technical answers." },
-                    { "section_name": "Behavioral", "score": 0, "comments": "Critique on communication and clarity." }
-                  ],
-                  "weak_areas": ["List gap 1", "List gap 2"],
-                  "improvement_plan": ["Action 1", "Action 2"],
-                  "personalized_tips": ["Tip 1", "Tip 2"]
-                }""".formatted(toJson(qnaHistory));
+                ### INSTRUCTIONS
+                1. Evaluate EVERY question in the interview history inside `question_feedback` in the exact same order, providing:
+                   - `question`: exact question text
+                   - `score`: 0-100 following the rubric anchors
+                   - `strengths`: 1-3 concrete technical or communication strengths (or ["No valid response provided"] if unanswered)
+                   - `weaknesses`: 1-3 specific technical gaps, inaccuracies, or omissions
+                   - `ideal_answer_summary`: concise 2-3 sentence summary of a 90+ answer
+                2. Aggregate `metrics` (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`) and `overall_score` consistently from the per-question scores.
+                3. Return ONLY JSON matching the schema."""
+                .formatted(techStack, EvaluationRubric.FIXED_RUBRIC_PROMPT, toJson(qnaHistory));
 
         try {
-            Map<String, Object> report = aiService.callJson(prompt);
-            int overallScore = extractScore(report.get("overall_score"));
+            Map<String, Object> rawReport = aiService.callJson(
+                    prompt,
+                    EvaluationRubric.finalReportSchema(),
+                    EvaluationRubric::isValidFinalReport
+            );
+            Map<String, Object> report = EvaluationRubric.normalizeFinalReport(rawReport);
+            int overallScore = EvaluationRubric.clampScore(report.get("overall_score"));
+
+            mergeQuestionFeedbackIntoHistory(qnaHistory, report);
+            interview.setQnaHistory(qnaHistory);
             interview.setFinalReport(report);
             interview.setOverallScore(overallScore);
             interviewRepository.save(interview);
             return report;
         } catch (Exception e) {
             log.error("Final report generation failed: {}", e.getMessage());
-            Map<String, Object> fallback = buildFallbackReport();
+            Map<String, Object> fallback = buildFallbackReport(qnaHistory);
             interview.setFinalReport(fallback);
             interview.setOverallScore(0);
             interviewRepository.save(interview);
@@ -127,25 +136,37 @@ public class InterviewService {
 
     public Map<String, Object> evaluateAnswer(String question, String answer) {
         String prompt = """
-                You are an expert technical interviewer evaluating a candidate's response.
+                You are a calibrated technical interviewer evaluating a single interview response.
+                Apply the fixed rubric below strictly and consistently.
+
+                %s
                 Question asked: "%s"
                 Candidate's response: "%s"
 
-                Return ONLY JSON matching this schema (score 0 to 100):
-                {
-                  "score": 0,
-                  "strengths": ["list of strengths"],
-                  "weaknesses": ["specific technical or clarity gaps"],
-                  "improvements": ["actionable advice"],
-                  "ideal_answer": "Concise example of a 100/100 response"
-                }""".formatted(defaultIfBlank(question, ""), defaultIfBlank(answer, ""));
+                Return ONLY JSON matching the schema with:
+                - `score` (0-100)
+                - `metrics` (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`, each 0-100)
+                - `strengths` (specific strengths)
+                - `weaknesses` (specific gaps or inaccuracies)
+                - `improvements` (actionable next steps)
+                - `ideal_answer_summary` (concise 2-3 sentence summary of an exemplary answer)"""
+                .formatted(
+                        EvaluationRubric.FIXED_RUBRIC_PROMPT,
+                        defaultIfBlank(question, ""),
+                        defaultIfBlank(answer, "")
+                );
 
-        return aiService.callJson(prompt);
+        Map<String, Object> raw = aiService.callJson(
+                prompt,
+                EvaluationRubric.singleAnswerEvaluationSchema(),
+                EvaluationRubric::isValidSingleEvaluation
+        );
+        return EvaluationRubric.normalizeSingleEvaluation(raw);
     }
 
     public Interview saveInterview(SubmitInterviewRequest req) {
         String username = defaultIfBlank(req.username(), "Anonymous");
-        int score = req.overallScore() != null ? req.overallScore() : 0;
+        int score = req.overallScore() != null ? EvaluationRubric.clampScore(req.overallScore()) : 0;
         Interview interview = new Interview(username, req.techStack(), score, req.qnaHistory(), req.finalReport());
         return interviewRepository.save(interview);
     }
@@ -154,31 +175,66 @@ public class InterviewService {
         return interviewRepository.findByUsernameOrderByDateDesc(username);
     }
 
-    private Map<String, Object> buildFallbackReport() {
+    @SuppressWarnings("unchecked")
+    private void mergeQuestionFeedbackIntoHistory(List<Map<String, Object>> qnaHistory, Map<String, Object> report) {
+        if (!(report.get("question_feedback") instanceof List<?> feedbackList)) {
+            return;
+        }
+        for (int i = 0; i < qnaHistory.size() && i < feedbackList.size(); i++) {
+            if (feedbackList.get(i) instanceof Map<?, ?> fbRaw) {
+                Map<String, Object> fb = new HashMap<>((Map<String, Object>) fbRaw);
+                Map<String, Object> qnaItem = qnaHistory.get(i);
+                qnaItem.put("score", EvaluationRubric.clampScore(fb.get("score")));
+                qnaItem.put("feedback", fb);
+            }
+        }
+    }
+
+    private List<Map<String, Object>> copyQnaHistory(List<Map<String, Object>> input) {
+        List<Map<String, Object>> copy = new ArrayList<>();
+        if (input != null) {
+            for (Map<String, Object> item : input) {
+                if (item != null) {
+                    copy.add(new HashMap<>(item));
+                }
+            }
+        }
+        return copy;
+    }
+
+    private Map<String, Object> buildFallbackReport(List<Map<String, Object>> qnaHistory) {
+        Map<String, Object> metrics = new HashMap<>();
+        metrics.put("communication", 0);
+        metrics.put("technical_depth", 0);
+        metrics.put("technical", 0);
+        metrics.put("correctness", 0);
+        metrics.put("confidence", 0);
+        metrics.put("overall", 0);
+
+        List<Map<String, Object>> qFeedback = new ArrayList<>();
+        for (Map<String, Object> item : qnaHistory) {
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("question", String.valueOf(item.getOrDefault("question", "")));
+            entry.put("score", 0);
+            entry.put("strengths", List.of());
+            entry.put("weaknesses", List.of("AI evaluation unavailable at submission time."));
+            entry.put("ideal_answer_summary", "Retry evaluation once the AI service is reachable.");
+            qFeedback.add(entry);
+        }
+
         Map<String, Object> fallback = new HashMap<>();
         fallback.put("overall_score", 0);
-        fallback.put("metrics", Map.of(
-                "communication", 0,
-                "technical", 0,
-                "confidence", 0,
-                "overall", 0
-        ));
+        fallback.put("metrics", metrics);
         fallback.put("section_analysis", List.of(Map.of(
                 "section_name", "Technical",
                 "score", 0,
                 "comments", "Final report could not be generated because the AI service is currently unavailable."
         )));
+        fallback.put("question_feedback", qFeedback);
         fallback.put("weak_areas", List.of("AI service unavailable. Detailed analysis could not be generated."));
-        fallback.put("improvement_plan", List.of("Verify NVIDIA_API_KEY configuration and submit again."));
+        fallback.put("improvement_plan", List.of("Verify AI API key configuration and submit again."));
         fallback.put("personalized_tips", List.of("The AI service encountered an issue generating your macro analysis."));
         return fallback;
-    }
-
-    private int extractScore(Object value) {
-        if (value instanceof Number num) {
-            return Math.max(0, Math.min(100, num.intValue()));
-        }
-        return 0;
     }
 
     private String toJson(Object value) {

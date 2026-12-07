@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -15,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 @Service
 public class AiService {
@@ -30,6 +32,7 @@ public class AiService {
     private final String nvidiaApiKey;
     private final String nvidiaModel;
 
+    @Autowired
     public AiService(
             ObjectMapper objectMapper,
             @Value("${app.ai.provider:auto}") String provider,
@@ -39,39 +42,72 @@ public class AiService {
             @Value("${app.ai.nvidia.base-url:https://integrate.api.nvidia.com/v1}") String nvidiaBaseUrl,
             @Value("${app.ai.nvidia.api-key:}") String nvidiaApiKey,
             @Value("${app.ai.nvidia.model:nvidia/nemotron-3.5-lightning-30b-a3b}") String nvidiaModel) {
+        this(
+                objectMapper,
+                defaultBuilder(geminiBaseUrl).build(),
+                defaultBuilder(nvidiaBaseUrl).build(),
+                provider,
+                geminiApiKey,
+                geminiModel,
+                nvidiaApiKey,
+                nvidiaModel
+        );
+    }
+
+    public AiService(
+            ObjectMapper objectMapper,
+            RestClient geminiClient,
+            RestClient nvidiaClient,
+            String provider,
+            String geminiApiKey,
+            String geminiModel,
+            String nvidiaApiKey,
+            String nvidiaModel) {
         this.objectMapper = objectMapper;
+        this.geminiClient = geminiClient;
+        this.nvidiaClient = nvidiaClient;
         this.provider = provider != null ? provider.trim().toLowerCase(Locale.ROOT) : "auto";
         this.geminiApiKey = geminiApiKey != null ? geminiApiKey.trim() : "";
         this.geminiModel = geminiModel;
         this.nvidiaApiKey = nvidiaApiKey != null ? nvidiaApiKey.trim() : "";
         this.nvidiaModel = nvidiaModel;
+    }
 
+    private static RestClient.Builder defaultBuilder(String baseUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout((int) Duration.ofSeconds(15).toMillis());
         requestFactory.setReadTimeout((int) Duration.ofSeconds(60).toMillis());
-
-        this.geminiClient = RestClient.builder()
-                .baseUrl(geminiBaseUrl)
-                .requestFactory(requestFactory)
-                .build();
-
-        this.nvidiaClient = RestClient.builder()
-                .baseUrl(nvidiaBaseUrl)
-                .requestFactory(requestFactory)
-                .build();
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(requestFactory);
     }
 
     public String callText(String prompt) {
-        return dispatch(prompt, false);
+        return dispatch(prompt, false, null);
     }
 
     public Map<String, Object> callJson(String prompt) {
-        String raw = dispatch(prompt, true);
-        Map<String, Object> parsed = extractJson(raw);
-        if (parsed == null) {
-            throw new IllegalStateException("AI response did not contain valid JSON");
+        return callJson(prompt, null, data -> data != null && !data.isEmpty());
+    }
+
+    public Map<String, Object> callJson(
+            String prompt,
+            Map<String, Object> responseSchema,
+            Predicate<Map<String, Object>> validator) {
+        String currentPrompt = prompt;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            String raw = dispatch(currentPrompt, true, responseSchema);
+            Map<String, Object> parsed = extractJson(raw);
+            if (parsed != null && (validator == null || validator.test(parsed))) {
+                return parsed;
+            }
+            if (attempt == 0) {
+                log.warn("Malformed or schema-invalid JSON from AI on attempt 1; retrying once.");
+                currentPrompt = prompt + "\n\nCRITICAL: Your previous output was malformed or missing required fields. "
+                        + "Return ONLY a single valid JSON object matching the exact schema with all required fields.";
+            }
         }
-        return parsed;
+        throw new IllegalStateException("AI response failed JSON schema validation after retry");
     }
 
     public String resolveActiveProvider() {
@@ -90,25 +126,28 @@ public class AiService {
         return "none";
     }
 
-    private String dispatch(String prompt, boolean jsonMode) {
+    private String dispatch(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
         String active = resolveActiveProvider();
         return switch (active) {
-            case "gemini" -> invokeGemini(prompt, jsonMode);
+            case "gemini" -> invokeGemini(prompt, jsonMode, responseSchema);
             case "nvidia" -> invokeNvidia(prompt, jsonMode);
             default -> throw new IllegalStateException("No AI API key configured (set GEMINI_API_KEY or NVIDIA_API_KEY)");
         };
     }
 
     @SuppressWarnings("unchecked")
-    private String invokeGemini(String prompt, boolean jsonMode) {
+    private String invokeGemini(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
         if (geminiApiKey.isEmpty()) {
             throw new IllegalStateException("GEMINI_API_KEY is not configured");
         }
 
         Map<String, Object> genConfig = new HashMap<>();
-        genConfig.put("temperature", 0.7);
+        genConfig.put("temperature", jsonMode ? 0.2 : 0.7);
         if (jsonMode) {
             genConfig.put("responseMimeType", "application/json");
+            if (responseSchema != null && !responseSchema.isEmpty()) {
+                genConfig.put("responseSchema", responseSchema);
+            }
         }
 
         Map<String, Object> body = Map.of(
@@ -151,6 +190,7 @@ public class AiService {
 
         Map<String, Object> body = new HashMap<>();
         body.put("model", nvidiaModel);
+        body.put("temperature", jsonMode ? 0.2 : 0.7);
         body.put("messages", List.of(Map.of("role", "user", "content", prompt)));
         if (jsonMode) {
             body.put("response_format", Map.of("type", "json_object"));

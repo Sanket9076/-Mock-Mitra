@@ -137,7 +137,7 @@ class InterviewApiTests {
     }
 
     @Test
-    void submitAndAnalyzeSavesReportWithValidJwt() throws Exception {
+    void submitAndAnalyzeSavesReportWithPerQuestionFeedback() throws Exception {
         String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
         when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> {
             Interview i = inv.getArgument(0);
@@ -149,13 +149,26 @@ class InterviewApiTests {
 
         Map<String, Object> aiReport = Map.of(
                 "overall_score", 85,
-                "metrics", Map.of("communication", 82, "technical", 88, "confidence", 85, "overall", 85),
+                "metrics", Map.of(
+                        "communication", 82,
+                        "technical_depth", 88,
+                        "correctness", 86,
+                        "confidence", 84,
+                        "overall", 85
+                ),
                 "section_analysis", List.of(Map.of("section_name", "Technical", "score", 88, "comments", "Solid depth.")),
+                "question_feedback", List.of(Map.of(
+                        "question", "What is JVM?",
+                        "score", 85,
+                        "strengths", List.of("Correct bytecode execution summary"),
+                        "weaknesses", List.of("Did not explain JIT optimization"),
+                        "ideal_answer_summary", "The JVM loads, verifies, and executes bytecode via interpreter and JIT compiler with managed GC."
+                )),
                 "weak_areas", List.of("Concurrency edge cases"),
                 "improvement_plan", List.of("Review Java Memory Model"),
                 "personalized_tips", List.of("Give concrete metrics in answers")
         );
-        when(aiService.callJson(anyString())).thenReturn(aiReport);
+        when(aiService.callJson(anyString(), any(), any())).thenReturn(aiReport);
 
         mockMvc.perform(post("/api/interview/submit-and-analyze")
                         .header("Authorization", "Bearer " + token)
@@ -163,11 +176,47 @@ class InterviewApiTests {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", "Sanket",
                                 "techStack", "java",
-                                "qnaHistory", List.of(Map.of("question", "What is JVM?", "answer", "Java Virtual Machine"))
+                                "qnaHistory", List.of(Map.of("question", "What is JVM?", "answer", "Java Virtual Machine executes bytecode"))
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.overall_score").value(85))
-                .andExpect(jsonPath("$.metrics.technical").value(88));
+                .andExpect(jsonPath("$.metrics.technical_depth").value(88))
+                .andExpect(jsonPath("$.metrics.correctness").value(86))
+                .andExpect(jsonPath("$.question_feedback[0].score").value(85))
+                .andExpect(jsonPath("$.question_feedback[0].ideal_answer_summary").isNotEmpty());
+    }
+
+    @Test
+    void evaluateAnswerReturnsStructuredRubricWithValidJwt() throws Exception {
+        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        when(aiService.callJson(anyString(), any(), any())).thenReturn(Map.of(
+                "score", 79,
+                "metrics", Map.of(
+                        "communication", 82,
+                        "technical_depth", 76,
+                        "correctness", 81,
+                        "confidence", 77,
+                        "overall", 79
+                ),
+                "strengths", List.of("Distinguished reference vs value equality"),
+                "weaknesses", List.of("Omitted hashCode contract"),
+                "improvements", List.of("Mention equals/hashCode contract"),
+                "ideal_answer_summary", "== compares object references while equals() compares logical equality and must preserve the hashCode contract."
+        ));
+
+        mockMvc.perform(post("/api/interview/evaluate-answer")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "question", "Explain == vs equals() in Java.",
+                                "answer", "== checks references and equals compares values."
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score").value(79))
+                .andExpect(jsonPath("$.metrics.correctness").value(81))
+                .andExpect(jsonPath("$.strengths[0]").exists())
+                .andExpect(jsonPath("$.weaknesses[0]").exists())
+                .andExpect(jsonPath("$.ideal_answer_summary").isNotEmpty());
     }
 
     @Test

@@ -1,0 +1,276 @@
+package com.mockmitra.service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Fixed evaluation rubric, score anchors, Gemini response schemas, and validation helpers.
+ */
+public final class EvaluationRubric {
+
+    private EvaluationRubric() {}
+
+    public static final String FIXED_RUBRIC_PROMPT = """
+            ### FIXED SCORING RUBRIC & ANCHORS (0-100 SCALE)
+            Score each dimension independently using these strict anchors:
+            - 0-20  (Unanswered / Off-Topic / Fundamentally Wrong): Blank, timeout, irrelevant, or severe factual errors.
+            - 21-40 (Novice / Fragmented): Buzzwords only, missing core mechanism, or major conceptual gaps.
+            - 41-60 (Developing / Surface-Level): Basic definition mostly right, lacks depth, examples, or trade-offs.
+            - 61-80 (Proficient / Solid): Accurate, clear explanation covering core mechanics and practical usage.
+            - 81-100 (Senior / Exemplary): Precise, thorough, explains internals, edge cases, trade-offs, and production impact.
+
+            ### DIMENSIONS
+            1. communication: Clarity, logical structure, conciseness, and minimal filler.
+            2. technical_depth: Architectural reasoning, internals, trade-offs, and edge-case awareness.
+            3. correctness: Factual accuracy and absence of technical misconceptions.
+            4. confidence: Decisiveness, ownership, and completeness (0 if unanswered/timeout).
+            5. overall: Holistic weighted score consistent with the 4 dimensions above.
+            """;
+
+    public static Map<String, Object> questionSchema() {
+        return Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "section", Map.of("type", "STRING"),
+                        "difficulty", Map.of("type", "STRING"),
+                        "question", Map.of("type", "STRING")
+                ),
+                "required", List.of("section", "difficulty", "question")
+        );
+    }
+
+    public static Map<String, Object> finalReportSchema() {
+        Map<String, Object> metricsSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "communication", intScoreSchema(),
+                        "technical_depth", intScoreSchema(),
+                        "correctness", intScoreSchema(),
+                        "confidence", intScoreSchema(),
+                        "overall", intScoreSchema()
+                ),
+                "required", List.of("communication", "technical_depth", "correctness", "confidence", "overall")
+        );
+
+        Map<String, Object> sectionItemSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "section_name", Map.of("type", "STRING"),
+                        "score", intScoreSchema(),
+                        "comments", Map.of("type", "STRING")
+                ),
+                "required", List.of("section_name", "score", "comments")
+        );
+
+        Map<String, Object> questionFeedbackItemSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "question", Map.of("type", "STRING"),
+                        "score", intScoreSchema(),
+                        "strengths", stringArraySchema(),
+                        "weaknesses", stringArraySchema(),
+                        "ideal_answer_summary", Map.of("type", "STRING")
+                ),
+                "required", List.of("question", "score", "strengths", "weaknesses", "ideal_answer_summary")
+        );
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("overall_score", intScoreSchema());
+        properties.put("metrics", metricsSchema);
+        properties.put("section_analysis", Map.of("type", "ARRAY", "items", sectionItemSchema));
+        properties.put("question_feedback", Map.of("type", "ARRAY", "items", questionFeedbackItemSchema));
+        properties.put("weak_areas", stringArraySchema());
+        properties.put("improvement_plan", stringArraySchema());
+        properties.put("personalized_tips", stringArraySchema());
+
+        return Map.of(
+                "type", "OBJECT",
+                "properties", properties,
+                "required", List.of(
+                        "overall_score",
+                        "metrics",
+                        "section_analysis",
+                        "question_feedback",
+                        "weak_areas",
+                        "improvement_plan",
+                        "personalized_tips"
+                )
+        );
+    }
+
+    public static Map<String, Object> singleAnswerEvaluationSchema() {
+        Map<String, Object> metricsSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "communication", intScoreSchema(),
+                        "technical_depth", intScoreSchema(),
+                        "correctness", intScoreSchema(),
+                        "confidence", intScoreSchema(),
+                        "overall", intScoreSchema()
+                ),
+                "required", List.of("communication", "technical_depth", "correctness", "confidence", "overall")
+        );
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("score", intScoreSchema());
+        properties.put("metrics", metricsSchema);
+        properties.put("strengths", stringArraySchema());
+        properties.put("weaknesses", stringArraySchema());
+        properties.put("improvements", stringArraySchema());
+        properties.put("ideal_answer_summary", Map.of("type", "STRING"));
+
+        return Map.of(
+                "type", "OBJECT",
+                "properties", properties,
+                "required", List.of("score", "metrics", "strengths", "weaknesses", "improvements", "ideal_answer_summary")
+        );
+    }
+
+    public static boolean isValidQuestion(Map<String, Object> data) {
+        return data != null
+                && data.get("question") instanceof String q
+                && !q.isBlank()
+                && data.get("section") instanceof String
+                && data.get("difficulty") instanceof String;
+    }
+
+    public static boolean isValidFinalReport(Map<String, Object> data) {
+        if (data == null || !(data.get("overall_score") instanceof Number)) {
+            return false;
+        }
+        if (!(data.get("metrics") instanceof Map<?, ?> metrics)) {
+            return false;
+        }
+        boolean hasAllMetrics = metrics.get("communication") instanceof Number
+                && (metrics.get("technical_depth") instanceof Number || metrics.get("technical") instanceof Number)
+                && metrics.get("correctness") instanceof Number
+                && metrics.get("confidence") instanceof Number
+                && metrics.get("overall") instanceof Number;
+        if (!hasAllMetrics) {
+            return false;
+        }
+        return data.get("section_analysis") instanceof List<?>
+                && data.get("question_feedback") instanceof List<?>
+                && data.get("weak_areas") instanceof List<?>
+                && data.get("improvement_plan") instanceof List<?>
+                && data.get("personalized_tips") instanceof List<?>;
+    }
+
+    public static boolean isValidSingleEvaluation(Map<String, Object> data) {
+        if (data == null || !(data.get("score") instanceof Number)) {
+            return false;
+        }
+        if (!(data.get("metrics") instanceof Map<?, ?> metrics)) {
+            return false;
+        }
+        return metrics.get("communication") instanceof Number
+                && (metrics.get("technical_depth") instanceof Number || metrics.get("technical") instanceof Number)
+                && metrics.get("correctness") instanceof Number
+                && metrics.get("confidence") instanceof Number
+                && metrics.get("overall") instanceof Number
+                && data.get("strengths") instanceof List<?>
+                && data.get("weaknesses") instanceof List<?>
+                && (data.get("ideal_answer_summary") instanceof String || data.get("ideal_answer") instanceof String);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> normalizeFinalReport(Map<String, Object> raw) {
+        Map<String, Object> normalized = new HashMap<>(raw);
+        normalized.put("overall_score", clampScore(raw.get("overall_score")));
+
+        Map<String, Object> metricsIn = raw.get("metrics") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m
+                : Map.of();
+        int communication = clampScore(metricsIn.get("communication"));
+        int technicalDepth = metricsIn.containsKey("technical_depth")
+                ? clampScore(metricsIn.get("technical_depth"))
+                : clampScore(metricsIn.get("technical"));
+        int correctness = clampScore(metricsIn.get("correctness"));
+        int confidence = clampScore(metricsIn.get("confidence"));
+        int overall = clampScore(metricsIn.getOrDefault("overall", raw.get("overall_score")));
+
+        Map<String, Object> metricsOut = new HashMap<>();
+        metricsOut.put("communication", communication);
+        metricsOut.put("technical_depth", technicalDepth);
+        metricsOut.put("technical", technicalDepth); // backward-compatible alias for existing UI consumers
+        metricsOut.put("correctness", correctness);
+        metricsOut.put("confidence", confidence);
+        metricsOut.put("overall", overall);
+        normalized.put("metrics", metricsOut);
+
+        if (raw.get("section_analysis") instanceof List<?> sections) {
+            List<Map<String, Object>> normalizedSections = new ArrayList<>();
+            for (Object item : sections) {
+                if (item instanceof Map<?, ?> s) {
+                    Map<String, Object> sec = new HashMap<>((Map<String, Object>) s);
+                    sec.put("score", clampScore(s.get("score")));
+                    normalizedSections.add(sec);
+                }
+            }
+            normalized.put("section_analysis", normalizedSections);
+        }
+
+        if (raw.get("question_feedback") instanceof List<?> qFeedbacks) {
+            List<Map<String, Object>> normalizedFeedbacks = new ArrayList<>();
+            for (Object item : qFeedbacks) {
+                if (item instanceof Map<?, ?> qf) {
+                    Map<String, Object> entry = new HashMap<>((Map<String, Object>) qf);
+                    entry.put("score", clampScore(qf.get("score")));
+                    entry.putIfAbsent("strengths", List.of());
+                    entry.putIfAbsent("weaknesses", List.of());
+                    entry.putIfAbsent("ideal_answer_summary", "");
+                    normalizedFeedbacks.add(entry);
+                }
+            }
+            normalized.put("question_feedback", normalizedFeedbacks);
+        }
+
+        return normalized;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> normalizeSingleEvaluation(Map<String, Object> raw) {
+        Map<String, Object> normalized = new HashMap<>(raw);
+        normalized.put("score", clampScore(raw.get("score")));
+
+        Map<String, Object> metricsIn = raw.get("metrics") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m
+                : Map.of();
+        int technicalDepth = metricsIn.containsKey("technical_depth")
+                ? clampScore(metricsIn.get("technical_depth"))
+                : clampScore(metricsIn.get("technical"));
+
+        Map<String, Object> metricsOut = new HashMap<>();
+        metricsOut.put("communication", clampScore(metricsIn.get("communication")));
+        metricsOut.put("technical_depth", technicalDepth);
+        metricsOut.put("technical", technicalDepth);
+        metricsOut.put("correctness", clampScore(metricsIn.get("correctness")));
+        metricsOut.put("confidence", clampScore(metricsIn.get("confidence")));
+        metricsOut.put("overall", clampScore(metricsIn.getOrDefault("overall", raw.get("score"))));
+        normalized.put("metrics", metricsOut);
+
+        String summary = raw.get("ideal_answer_summary") instanceof String s && !s.isBlank()
+                ? s
+                : (raw.get("ideal_answer") instanceof String legacy ? legacy : "");
+        normalized.put("ideal_answer_summary", summary);
+        normalized.put("ideal_answer", summary);
+        return normalized;
+    }
+
+    public static int clampScore(Object value) {
+        if (value instanceof Number n) {
+            return Math.max(0, Math.min(100, (int) Math.round(n.doubleValue())));
+        }
+        return 0;
+    }
+
+    private static Map<String, Object> intScoreSchema() {
+        return Map.of("type", "INTEGER", "minimum", 0, "maximum", 100);
+    }
+
+    private static Map<String, Object> stringArraySchema() {
+        return Map.of("type", "ARRAY", "items", Map.of("type", "STRING"));
+    }
+}

@@ -74,11 +74,20 @@ type QnaRecord = {
   answer: string; 
   feedback: FeedbackObj | null;
 };
+type QuestionFeedbackObj = {
+  question: string;
+  score: number;
+  strengths: string[];
+  weaknesses: string[];
+  ideal_answer_summary: string;
+};
 type FinalReportObj = { 
   overall_score: number; 
   metrics?: {
     communication: number;
-    technical: number;
+    technical_depth?: number;
+    technical?: number;
+    correctness?: number;
     confidence: number;
     overall: number;
   };
@@ -87,6 +96,7 @@ type FinalReportObj = {
     score: number;
     comments: string;
   }[];
+  question_feedback?: QuestionFeedbackObj[];
   weak_areas: string[]; 
   improvement_plan: string[]; 
   personalized_tips: string[] 
@@ -493,9 +503,10 @@ export const Interview = () => {
                     {finalReport ? (
                         <div className="space-y-12 pb-20">
                             {/* SCORE DASHBOARD */}
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                            <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
                                 <MetricCircle score={finalReport.metrics?.communication || 0} label="Communication" color="stroke-purple-500" />
-                                <MetricCircle score={finalReport.metrics?.technical || 0} label="Technical" color="stroke-indigo-500" />
+                                <MetricCircle score={finalReport.metrics?.technical_depth ?? finalReport.metrics?.technical ?? 0} label="Technical Depth" color="stroke-indigo-500" />
+                                <MetricCircle score={finalReport.metrics?.correctness || 0} label="Correctness" color="stroke-cyan-400" />
                                 <MetricCircle score={finalReport.metrics?.confidence || 0} label="Confidence" color="stroke-green-500" />
                                 <MetricCircle score={finalReport.overall_score || 0} label="Overall" color="stroke-white" />
                             </div>
@@ -518,6 +529,46 @@ export const Interview = () => {
                                     ))}
                                 </div>
                             </div>
+
+                            {/* PER-QUESTION FEEDBACK */}
+                            {finalReport.question_feedback && finalReport.question_feedback.length > 0 && (
+                              <div className="bg-[#121212] border border-white/5 rounded-[2.5rem] p-10 shadow-2xl space-y-6">
+                                <div className="flex items-center gap-3 border-b border-white/5 pb-6">
+                                  <HiCpuChip className="text-purple-500 text-3xl" />
+                                  <h3 className="text-2xl font-bold text-white tracking-tight">Per-Question Feedback</h3>
+                                </div>
+                                <div className="space-y-4">
+                                  {finalReport.question_feedback.map((qf, idx) => (
+                                    <div key={idx} className="p-6 bg-white/[0.02] border border-white/5 rounded-3xl space-y-4">
+                                      <div className="flex items-start justify-between gap-4">
+                                        <p className="text-sm font-bold text-white">Q{idx + 1}. {qf.question}</p>
+                                        <span className="bg-purple-500/15 text-purple-300 px-3 py-1 rounded-full text-xs font-black shrink-0">{qf.score}/100</span>
+                                      </div>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                                        <div>
+                                          <p className="font-black uppercase tracking-widest text-green-400 mb-1">Strengths</p>
+                                          <ul className="list-disc list-inside text-gray-300 space-y-1">
+                                            {(qf.strengths || []).map((s, si) => <li key={si}>{s}</li>)}
+                                          </ul>
+                                        </div>
+                                        <div>
+                                          <p className="font-black uppercase tracking-widest text-red-400 mb-1">Weaknesses</p>
+                                          <ul className="list-disc list-inside text-gray-300 space-y-1">
+                                            {(qf.weaknesses || []).map((w, wi) => <li key={wi}>{w}</li>)}
+                                          </ul>
+                                        </div>
+                                      </div>
+                                      {qf.ideal_answer_summary && (
+                                        <div className="p-4 rounded-2xl bg-purple-500/5 border border-purple-500/15 text-xs text-gray-300">
+                                          <span className="font-black uppercase tracking-widest text-purple-400 block mb-1">Ideal Answer Summary</span>
+                                          {qf.ideal_answer_summary}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                             
                             <button 
                                 className="w-full h-16 bg-purple-600 hover:bg-purple-500 text-white font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all shadow-xl shadow-purple-600/20"

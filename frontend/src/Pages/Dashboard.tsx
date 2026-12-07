@@ -54,7 +54,7 @@ const StatCard = ({ icon, label, value, color }: any) => (
 );
 
 // ─── ScoreBar ────────────────────────────────────────────────
-const ScoreBar = ({ question, score, index, topic }: any) => {
+const ScoreBar = ({ question, score, index, topic, feedback }: any) => {
   const color = getScoreColor(score);
   return (
     <motion.div
@@ -106,6 +106,19 @@ const ScoreBar = ({ question, score, index, topic }: any) => {
           />
         </div>
       </div>
+      {feedback && (feedback.strengths?.length > 0 || feedback.weaknesses?.length > 0 || feedback.ideal_answer_summary) && (
+        <div className="pt-3 border-t border-white/5 space-y-2 text-[11px] text-[#94A3B8]">
+          {feedback.strengths?.length > 0 && (
+            <p><span className="text-emerald-400 font-bold">Strengths:</span> {feedback.strengths.join('; ')}</p>
+          )}
+          {feedback.weaknesses?.length > 0 && (
+            <p><span className="text-red-400 font-bold">Weaknesses:</span> {feedback.weaknesses.join('; ')}</p>
+          )}
+          {feedback.ideal_answer_summary && (
+            <p><span className="text-[#A855F7] font-bold">Ideal Summary:</span> {feedback.ideal_answer_summary}</p>
+          )}
+        </div>
+      )}
     </motion.div>
   );
 };
@@ -114,12 +127,13 @@ const ScoreBar = ({ question, score, index, topic }: any) => {
 const MetricsVisualizer = ({ metrics }: any) => {
   if (!metrics) return null;
   const data = [
-    { label: 'Technical', val: metrics.technical || 0, color: '#7C3AED' },
+    { label: 'Technical Depth', val: metrics.technical_depth ?? metrics.technical ?? 0, color: '#7C3AED' },
+    { label: 'Correctness', val: metrics.correctness ?? 0, color: '#06B6D4' },
     { label: 'Communication', val: metrics.communication || 0, color: '#A855F7' },
     { label: 'Confidence', val: metrics.confidence || 0, color: '#1E3A8A' },
   ];
   return (
-    <div className="grid grid-cols-3 gap-4 h-full py-2">
+    <div className="grid grid-cols-4 gap-4 h-full py-2">
       {data.map((item, i) => (
         <div key={i} className="flex flex-col items-center justify-end gap-3 h-full group">
           <div className="relative w-full flex-1 flex flex-col justify-end rounded-xl border border-[#7C3AED]/10 overflow-hidden"
@@ -443,15 +457,19 @@ export const Dashboard = () => {
                           <span className="text-[10px] font-bold text-[#94A3B8]/40">{selectedInterview.qnaHistory?.length} Sequences</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {selectedInterview.qnaHistory?.map((q: any, i: number) => (
-                            <ScoreBar
-                              key={i}
-                              question={q.question}
-                              score={q.score ?? selectedInterview.finalReport?.overall_score ?? 0}
-                              index={i}
-                              topic={q.topic_to_study || q.feedback?.topic_to_study}
-                            />
-                          ))}
+                          {selectedInterview.qnaHistory?.map((q: any, i: number) => {
+                            const qFeedback = q.feedback || selectedInterview.finalReport?.question_feedback?.[i];
+                            return (
+                              <ScoreBar
+                                key={i}
+                                question={q.question}
+                                score={q.score ?? qFeedback?.score ?? selectedInterview.finalReport?.overall_score ?? 0}
+                                index={i}
+                                topic={q.topic_to_study || q.feedback?.topic_to_study}
+                                feedback={qFeedback}
+                              />
+                            );
+                          })}
                         </div>
                       </div>
 
