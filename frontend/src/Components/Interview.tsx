@@ -3,6 +3,7 @@ import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognitio
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Loader } from "./Loader";
 import { generateQuestion, submitAndAnalyze } from "../api/interview";
+import { extractApiError } from "../api/http";
 import { motion, AnimatePresence } from "framer-motion";
 import { HiCpuChip, HiRocketLaunch, HiCheckBadge, HiXMark, HiVideoCamera, HiClock } from "react-icons/hi2";
 import { BsMicFill, BsMicMuteFill } from "react-icons/bs";
@@ -99,7 +100,9 @@ type FinalReportObj = {
   question_feedback?: QuestionFeedbackObj[];
   weak_areas: string[]; 
   improvement_plan: string[]; 
-  personalized_tips: string[] 
+  personalized_tips: string[];
+  degraded?: boolean;
+  degraded_reason?: string;
 };
 
 const SoundVisualizer = ({ active }: { active: boolean }) => {
@@ -153,6 +156,9 @@ export const Interview = () => {
   const [timeLeft, setTimeLeft] = useState<number>(60);
   const [currentQuestion, setCurrentQuestion] = useState<QuestionObj | null>(null);
   const [finalReport, setFinalReport] = useState<FinalReportObj | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [lastSubmittedHistory, setLastSubmittedHistory] = useState<QnaRecord[]>([]);
   const isEvaluating = false;
 
   // Score tracker: array of scores as answered
@@ -218,22 +224,31 @@ export const Interview = () => {
 
   const historyToUse = providedHistory || qnaHistory;
   const historyStr = historyToUse.map((q) => q.question);
+  setStatusMessage(null);
   let attempts = 0;
   let nextQ: any = null;
+  let lastErrorMsg: string | null = null;
   while (attempts < 3) {
     try {
       const candidate = await generateQuestion(techStack, section, difficulty, historyStr);
       if (!historyStr.includes(candidate.question)) {
         nextQ = candidate;
+        if (candidate?.degraded) {
+          setStatusMessage("Live AI generation is temporarily unavailable. Using a curated backup question.");
+        }
         break;
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      lastErrorMsg = extractApiError(e, "AI question service is temporarily unavailable.");
+      if (e?.response?.status === 429) {
+        break;
+      }
     }
     attempts++;
   }
   if (!nextQ) {
-    // fallback generic question
+    setStatusMessage(lastErrorMsg || "AI service is unavailable. Showing a local backup question so your session can continue.");
     nextQ = {
       section,
       difficulty,
@@ -269,11 +284,12 @@ export const Interview = () => {
             }
             return;
         } else {
-            alert("No audio detected. Please provide an answer or wait for the timer to auto-skip.");
+            setStatusMessage("No audio detected. Please speak your answer or wait for the timer to auto-skip.");
             return;
         }
     }
 
+    setStatusMessage(null);
     const finalAnswer = transcript.trim();
     SpeechRecognition.stopListening();
     
@@ -298,6 +314,8 @@ export const Interview = () => {
   const handleFinalSubmission = async (fullHistory: QnaRecord[]) => {
       setIsFinalizing(true);
       setIsLoading(true);
+      setReportError(null);
+      setLastSubmittedHistory(fullHistory);
       setLoadingText("Compiling overall performance evaluation...");
       try {
           const username = localStorage.getItem('mock_mitra_user') || 'Anonymous';
@@ -306,6 +324,7 @@ export const Interview = () => {
           setFinalReport(report);
       } catch (error) {
           console.error("Report Error:", error);
+          setReportError(extractApiError(error, "Unable to generate your performance report right now. Please retry."));
       } finally {
           setIsLoading(false);
       }
@@ -396,6 +415,20 @@ export const Interview = () => {
                     <h2 className="text-2xl md:text-5xl font-black italic tracking-tight leading-[1.15] text-white line-clamp-6">
                       <TypingText text={currentQuestion?.question || "Establishing link to AI core..."} />
                     </h2>
+
+                    {statusMessage && (
+                      <div role="status" className="mx-auto max-w-xl px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs font-semibold flex items-center justify-between gap-3 text-left">
+                        <span>{statusMessage}</span>
+                        <button
+                          type="button"
+                          onClick={() => setStatusMessage(null)}
+                          className="text-amber-300 hover:text-white shrink-0 font-bold"
+                          aria-label="Dismiss notice"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
                     
                     <AnimatePresence>
                       {isEvaluating && (
@@ -502,6 +535,22 @@ export const Interview = () => {
 
                     {finalReport ? (
                         <div className="space-y-12 pb-20">
+                            {finalReport.degraded && (
+                              <div className="p-6 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="text-sm text-amber-200">
+                                  <p className="font-bold uppercase tracking-wider text-xs text-amber-300 mb-1">Fallback Report Mode</p>
+                                  <p>{finalReport.degraded_reason || "AI evaluation was temporarily unavailable. Your answers are saved."}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleFinalSubmission(lastSubmittedHistory.length ? lastSubmittedHistory : qnaHistory)}
+                                  className="px-5 py-2.5 rounded-xl bg-amber-500 text-black font-black text-xs uppercase tracking-wider hover:bg-amber-400 transition-colors shrink-0"
+                                >
+                                  Retry Analysis
+                                </button>
+                              </div>
+                            )}
+
                             {/* SCORE DASHBOARD */}
                             <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
                                 <MetricCircle score={finalReport.metrics?.communication || 0} label="Communication" color="stroke-purple-500" />
@@ -576,6 +625,29 @@ export const Interview = () => {
                             >
                                 Return to Dashboard
                             </button>
+                        </div>
+                    ) : reportError ? (
+                        <div className="flex flex-col items-center justify-center py-32 gap-6 text-center max-w-xl mx-auto">
+                            <div className="p-6 rounded-3xl bg-red-500/10 border border-red-500/30 space-y-3">
+                                <p className="text-sm font-black uppercase tracking-widest text-red-300">Evaluation Request Failed</p>
+                                <p className="text-sm text-gray-200">{reportError}</p>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center gap-4">
+                                <button
+                                    type="button"
+                                    onClick={() => handleFinalSubmission(lastSubmittedHistory.length ? lastSubmittedHistory : qnaHistory)}
+                                    className="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white font-black uppercase tracking-widest text-xs rounded-2xl transition-all"
+                                >
+                                    Retry Analysis
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/dashboard')}
+                                    className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-black uppercase tracking-widest text-xs rounded-2xl transition-all"
+                                >
+                                    Return to Dashboard
+                                </button>
+                            </div>
                         </div>
                     ) : (
                         <div className="flex flex-col items-center justify-center py-40 gap-8">

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HiXMark, HiPaperAirplane, HiCpuChip } from 'react-icons/hi2';
-import http from '../api/http';
+import http, { extractApiError } from '../api/http';
 import { API_ENDPOINTS } from '../api/config';
 
 export const Chatbot = () => {
@@ -34,7 +34,8 @@ export const Chatbot = () => {
       const res = await http.post(`${API_ENDPOINTS.bot}/chat`, { prompt: userMessage, history: historyToPass });
       setMessages(prev => [...prev, { sender: 'bot', text: res.data }]);
     } catch (err) {
-      setMessages(prev => [...prev, { sender: 'bot', text: 'Unable to reach the AI core. Please check your connection.' }]);
+      const msg = extractApiError(err, 'Unable to reach the AI core. Please try again shortly.');
+      setMessages(prev => [...prev, { sender: 'bot', text: msg }]);
     } finally {
       setLoading(false);
     }

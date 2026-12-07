@@ -27,4 +27,31 @@ http.interceptors.response.use(
   }
 );
 
+export function extractApiError(error: any, fallback: string): string {
+  const status = error?.response?.status;
+  const data = error?.response?.data;
+  const serverMessage =
+    typeof data === 'string' && data.trim().length > 0
+      ? data.trim()
+      : (data?.error || data?.message || '').trim();
+
+  if (status === 429) {
+    const retryAfter = data?.retryAfterSeconds || error?.response?.headers?.['retry-after'];
+    if (serverMessage) return serverMessage;
+    return retryAfter
+      ? `Rate limit reached. Please wait ${retryAfter} seconds before trying again.`
+      : 'Too many AI requests. Please wait a moment and try again.';
+  }
+
+  if (status === 503) {
+    return serverMessage || 'AI service is temporarily busy or unavailable. Please try again shortly.';
+  }
+
+  if (error?.code === 'ECONNABORTED' || !error?.response) {
+    return 'Request timed out or server unreachable. Please check your connection and retry.';
+  }
+
+  return serverMessage || fallback;
+}
+
 export default http;
