@@ -3,13 +3,23 @@ import { API_ENDPOINTS } from './config';
 
 const BASE_URL = API_ENDPOINTS.interview;
 
-export const generateQuestion = async (techStack: string, section: string, difficulty: string, history: string[], lastAnswer?: string) => {
+export const generateQuestion = async (
+  techStack: string,
+  section: string,
+  difficulty: string,
+  history: string[],
+  lastAnswer?: string,
+  focusTrack?: string,
+  resumeContext?: any
+) => {
   const response = await http.post(`${BASE_URL}/generate-question`, {
     techStack,
     section,
     difficulty,
     history,
-    lastAnswer
+    lastAnswer,
+    focusTrack,
+    resumeContext
   });
   return response.data;
 };

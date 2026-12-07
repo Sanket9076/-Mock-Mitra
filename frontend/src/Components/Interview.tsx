@@ -4,6 +4,12 @@ import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Loader } from "./Loader";
 import { generateQuestion, submitAndAnalyze } from "../api/interview";
 import { extractApiError } from "../api/http";
+import {
+  clearCachedResumeProfile,
+  getCachedResumeProfile,
+  getResumeStatus,
+  ResumeProfile
+} from "../api/resume";
 import { motion, AnimatePresence } from "framer-motion";
 import { HiCpuChip, HiRocketLaunch, HiCheckBadge, HiXMark, HiVideoCamera, HiClock } from "react-icons/hi2";
 import { BsMicFill, BsMicMuteFill } from "react-icons/bs";
@@ -133,6 +139,8 @@ export const Interview = () => {
   const { techStack: routeTechStack } = useParams();
   const [searchParams] = useSearchParams();
   const techStack = routeTechStack || searchParams.get("techStack") || "Full Stack Web Developer";
+  const focusTrack = searchParams.get("focusTrack") || undefined;
+  const isResumeTrack = techStack.toLowerCase().includes("resume");
 
   // Auth Guard
   useEffect(() => {
@@ -159,6 +167,8 @@ export const Interview = () => {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [lastSubmittedHistory, setLastSubmittedHistory] = useState<QnaRecord[]>([]);
+  const [resumeProfile, setResumeProfile] = useState<ResumeProfile | null>(() => getCachedResumeProfile());
+  const [resumeClearedNotice, setResumeClearedNotice] = useState<boolean>(false);
   const isEvaluating = false;
 
   // Score tracker: array of scores as answered
@@ -194,9 +204,31 @@ export const Interview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft]);
 
-  // Load Initial Question
+  // Load Initial Question (verifying resume context first for Resume Interview track)
   useEffect(() => {
-    fetchNextQuestion();
+    let active = true;
+    const init = async () => {
+      if (isResumeTrack && !resumeProfile) {
+        try {
+          const status = await getResumeStatus();
+          if (!active) return;
+          if (status?.hasResume) {
+            setResumeProfile(status);
+          } else {
+            navigate('/interviews?openResume=1');
+            return;
+          }
+        } catch {
+          if (active) navigate('/interviews?openResume=1');
+          return;
+        }
+      }
+      if (active) {
+        fetchNextQuestion();
+      }
+    };
+    init();
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -225,12 +257,22 @@ export const Interview = () => {
   const historyToUse = providedHistory || qnaHistory;
   const historyStr = historyToUse.map((q) => q.question);
   setStatusMessage(null);
+  const lastAnswer = historyToUse.length > 0 ? historyToUse[historyToUse.length - 1].answer : undefined;
+  const activeResumeContext = isResumeTrack ? (resumeProfile || getCachedResumeProfile() || undefined) : undefined;
   let attempts = 0;
   let nextQ: any = null;
   let lastErrorMsg: string | null = null;
   while (attempts < 3) {
     try {
-      const candidate = await generateQuestion(techStack, section, difficulty, historyStr);
+      const candidate = await generateQuestion(
+        techStack,
+        section,
+        difficulty,
+        historyStr,
+        lastAnswer,
+        focusTrack,
+        activeResumeContext
+      );
       if (!historyStr.includes(candidate.question)) {
         nextQ = candidate;
         if (candidate?.degraded) {
@@ -322,6 +364,11 @@ export const Interview = () => {
           // Send all QnAs to backend for macro evaluation and storage
           const report = await submitAndAnalyze(username, techStack, fullHistory);
           setFinalReport(report);
+          if (isResumeTrack) {
+              clearCachedResumeProfile();
+              setResumeProfile(null);
+              setResumeClearedNotice(true);
+          }
       } catch (error) {
           console.error("Report Error:", error);
           setReportError(extractApiError(error, "Unable to generate your performance report right now. Please retry."));
@@ -548,6 +595,12 @@ export const Interview = () => {
                                 >
                                   Retry Analysis
                                 </button>
+                              </div>
+                            )}
+
+                            {resumeClearedNotice && (
+                              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200 font-semibold text-center">
+                                Session complete — your temporary resume data has been automatically cleared.
                               </div>
                             )}
 

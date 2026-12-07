@@ -12,6 +12,7 @@ export const API_BASE_URL = configuredApiUrl
 
 export const API_ENDPOINTS = {
     interview: `${API_BASE_URL}/api/interview`,
+    resume: `${API_BASE_URL}/api/resume`,
     users: `${API_BASE_URL}/users`,
     bot: `${API_BASE_URL}/bot`
 };
