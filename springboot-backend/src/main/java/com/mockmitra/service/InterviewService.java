@@ -99,6 +99,16 @@ public class InterviewService {
         Interview interview = new Interview(username, techStack, 0, qnaHistory, null);
         interview = interviewRepository.save(interview);
 
+        String codingClause = "";
+        if (req.codingSubmission() != null && !req.codingSubmission().isEmpty()) {
+            codingClause = """
+
+                    ### CODING ROUND SUBMISSION:
+                    %s
+                    Include coding correctness, algorithmic approach quality, complexity, and style in your overall evaluation."""
+                    .formatted(toJson(req.codingSubmission()));
+        }
+
         String prompt = """
                 ### ROLE: THE MOCK MITRA TECHNICAL STRATEGIST
                 You are an elite, calibrated Technical Interviewer evaluating a %s candidate.
@@ -107,7 +117,7 @@ public class InterviewService {
 
                 %s
                 ### INTERVIEW HISTORY (QUESTIONS & ANSWERS):
-                %s
+                %s%s
 
                 ### INSTRUCTIONS
                 1. Evaluate EVERY question in the interview history inside `question_feedback` in the exact same order, providing:
@@ -116,9 +126,9 @@ public class InterviewService {
                    - `strengths`: 1-3 concrete technical or communication strengths (or ["No valid response provided"] if unanswered)
                    - `weaknesses`: 1-3 specific technical gaps, inaccuracies, or omissions
                    - `ideal_answer_summary`: concise 2-3 sentence summary of a 90+ answer
-                2. Aggregate `metrics` (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`) and `overall_score` consistently from the per-question scores.
+                2. Aggregate `metrics` (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`) and `overall_score` consistently from the per-question scores (and coding round if provided).
                 3. Return ONLY JSON matching the schema."""
-                .formatted(techStack, EvaluationRubric.FIXED_RUBRIC_PROMPT, toJson(qnaHistory));
+                .formatted(techStack, EvaluationRubric.FIXED_RUBRIC_PROMPT, toJson(qnaHistory), codingClause);
 
         try {
             Map<String, Object> rawReport = aiService.callJson(
@@ -128,6 +138,7 @@ public class InterviewService {
             );
             Map<String, Object> report = EvaluationRubric.normalizeFinalReport(rawReport);
             report.put("degraded", false);
+            attachCodingReview(report, req.codingSubmission(), qnaHistory.isEmpty());
             int overallScore = EvaluationRubric.clampScore(report.get("overall_score"));
 
             mergeQuestionFeedbackIntoHistory(qnaHistory, report);
@@ -140,12 +151,161 @@ public class InterviewService {
         } catch (Exception e) {
             log.error("Final report generation failed: {}", e.getMessage());
             Map<String, Object> fallback = buildFallbackReport(qnaHistory);
+            if (req.codingSubmission() != null && !req.codingSubmission().isEmpty()) {
+                Map<String, Object> fallbackCodingReview = buildFallbackCodingReview(req.codingSubmission());
+                fallback.put("coding_review", fallbackCodingReview);
+            }
             interview.setFinalReport(fallback);
             interview.setOverallScore(0);
             interviewRepository.save(interview);
             cleanupResumeIfFinished(techStack, username);
             return fallback;
         }
+    }
+
+    public Map<String, Object> evaluateCodingSubmission(Map<String, Object> codingSubmission) {
+        if (codingSubmission == null || codingSubmission.isEmpty()) {
+            throw new IllegalArgumentException("Coding submission payload is required.");
+        }
+        String problemTitle = String.valueOf(codingSubmission.getOrDefault("problemTitle", "Coding Challenge"));
+        String language = String.valueOf(codingSubmission.getOrDefault("language", "unknown"));
+        String sourceCode = String.valueOf(codingSubmission.getOrDefault("sourceCode", ""));
+        int passed = toInt(codingSubmission.get("passedCount"), 0);
+        int total = Math.max(0, toInt(codingSubmission.get("totalCount"), 0));
+        long avgRuntimeMs = toLong(codingSubmission.get("avgRuntimeMs"), 0L);
+
+        String prompt = """
+                You are a senior software engineer reviewing a candidate's coding interview submission.
+                Problem: %s
+                Language: %s
+                Automated Sandbox Test Cases Passed: %d / %d (avg runtime: %d ms)
+                Candidate Code:
+                ```
+                %s
+                ```
+
+                Evaluate:
+                - `code_correctness` (0-100, anchored closely to %d/%d test pass ratio and edge cases)
+                - `approach_quality` (0-100, algorithm choice and problem-solving clarity)
+                - `style_score` (0-100, naming, structure, readability, error handling)
+                - `time_complexity` (Big-O string, e.g. "O(n)")
+                - `space_complexity` (Big-O string, e.g. "O(n)")
+                - `complexity_review` (1-2 concise sentences)
+                - `style_feedback` (1-3 concrete code style observations)
+                - `strengths` (1-3 strengths)
+                - `improvements` (1-3 specific improvements)
+                - `review_summary` (concise 2 sentence summary)
+
+                Return ONLY JSON matching the schema."""
+                .formatted(problemTitle, language, passed, total, avgRuntimeMs, sourceCode, passed, total);
+
+        Map<String, Object> raw = aiService.callJson(
+                prompt,
+                EvaluationRubric.codeReviewSchema(),
+                EvaluationRubric::isValidCodeReview
+        );
+        return normalizeCodingReview(raw, problemTitle, language, passed, total, avgRuntimeMs, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void attachCodingReview(
+            Map<String, Object> report,
+            Map<String, Object> codingSubmission,
+            boolean codingOnlySession) {
+        if (codingSubmission == null || codingSubmission.isEmpty()) {
+            return;
+        }
+        Map<String, Object> codingReview;
+        try {
+            codingReview = evaluateCodingSubmission(codingSubmission);
+        } catch (Exception ex) {
+            log.warn("AI coding review failed ({}), using deterministic test-case fallback.", ex.getMessage());
+            codingReview = buildFallbackCodingReview(codingSubmission);
+        }
+        report.put("coding_review", codingReview);
+
+        int codeCorrectness = EvaluationRubric.clampScore(codingReview.get("code_correctness"));
+        int approachQuality = EvaluationRubric.clampScore(codingReview.get("approach_quality"));
+        int codingSectionScore = (int) Math.round((codeCorrectness + approachQuality) / 2.0);
+
+        List<Map<String, Object>> sections = report.get("section_analysis") instanceof List<?> existing
+                ? new ArrayList<>((List<Map<String, Object>>) existing)
+                : new ArrayList<>();
+        boolean hasCodingSection = sections.stream()
+                .anyMatch(s -> String.valueOf(s.getOrDefault("section_name", "")).toLowerCase(Locale.ROOT).contains("coding"));
+        if (!hasCodingSection) {
+            Map<String, Object> codingSection = new HashMap<>();
+            codingSection.put("section_name", "Coding Round");
+            codingSection.put("score", codingSectionScore);
+            codingSection.put("comments", String.valueOf(codingReview.getOrDefault("review_summary", "")));
+            sections.add(codingSection);
+            report.put("section_analysis", sections);
+        }
+
+        if (codingOnlySession && EvaluationRubric.clampScore(report.get("overall_score")) == 0 && codingSectionScore > 0) {
+            report.put("overall_score", codingSectionScore);
+            if (report.get("metrics") instanceof Map<?, ?> m) {
+                Map<String, Object> metrics = new HashMap<>((Map<String, Object>) m);
+                metrics.put("correctness", codeCorrectness);
+                metrics.put("technical_depth", approachQuality);
+                metrics.put("technical", approachQuality);
+                metrics.put("overall", codingSectionScore);
+                report.put("metrics", metrics);
+            }
+        }
+    }
+
+    private Map<String, Object> buildFallbackCodingReview(Map<String, Object> codingSubmission) {
+        String problemTitle = String.valueOf(codingSubmission.getOrDefault("problemTitle", "Coding Challenge"));
+        String language = String.valueOf(codingSubmission.getOrDefault("language", "unknown"));
+        int passed = toInt(codingSubmission.get("passedCount"), 0);
+        int total = Math.max(0, toInt(codingSubmission.get("totalCount"), 0));
+        long avgRuntimeMs = toLong(codingSubmission.get("avgRuntimeMs"), 0L);
+        int correctness = total > 0 ? (int) Math.round((passed * 100.0) / total) : 0;
+        int approach = total > 0 && passed == total ? 75 : Math.max(30, correctness);
+
+        Map<String, Object> raw = Map.of(
+                "code_correctness", correctness,
+                "approach_quality", approach,
+                "style_score", 70,
+                "time_complexity", "Not analyzed (AI unavailable)",
+                "space_complexity", "Not analyzed (AI unavailable)",
+                "complexity_review", "Automated AI complexity review was unavailable; score reflects Judge0 test pass rate.",
+                "style_feedback", List.of("Keep functions modular and add boundary checks for empty inputs."),
+                "strengths", List.of("Passed " + passed + " of " + total + " sandbox test cases."),
+                "improvements", List.of("Retry full AI code review when the AI service is available."),
+                "review_summary", "Passed " + passed + "/" + total + " automated test cases in " + language + " (avg " + avgRuntimeMs + " ms)."
+        );
+        return normalizeCodingReview(raw, problemTitle, language, passed, total, avgRuntimeMs, true);
+    }
+
+    private Map<String, Object> normalizeCodingReview(
+            Map<String, Object> raw,
+            String problemTitle,
+            String language,
+            int passed,
+            int total,
+            long avgRuntimeMs,
+            boolean degraded) {
+        Map<String, Object> out = new HashMap<>(raw);
+        out.put("problem_title", problemTitle);
+        out.put("language", language);
+        out.put("passed_tests", passed);
+        out.put("total_tests", total);
+        out.put("avg_runtime_ms", avgRuntimeMs);
+        out.put("code_correctness", EvaluationRubric.clampScore(raw.get("code_correctness")));
+        out.put("approach_quality", EvaluationRubric.clampScore(raw.get("approach_quality")));
+        out.put("style_score", EvaluationRubric.clampScore(raw.get("style_score")));
+        out.put("degraded", degraded);
+        return out;
+    }
+
+    private int toInt(Object val, int fallback) {
+        return val instanceof Number n ? n.intValue() : fallback;
+    }
+
+    private long toLong(Object val, long fallback) {
+        return val instanceof Number n ? n.longValue() : fallback;
     }
 
     public Map<String, Object> evaluateAnswer(String question, String answer) {

@@ -1,6 +1,7 @@
 package com.mockmitra.controller;
 
 import com.mockmitra.service.AiUnavailableException;
+import com.mockmitra.service.Judge0UnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,13 @@ public class GlobalExceptionHandler {
         log.warn("AI service unavailable: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", ex.getMessage() != null ? ex.getMessage() : "AI service temporarily unavailable"));
+    }
+
+    @ExceptionHandler(Judge0UnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleJudge0Unavailable(Judge0UnavailableException ex) {
+        log.warn("Judge0 sandbox unavailable: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", ex.getMessage() != null ? ex.getMessage() : "Code execution sandbox unavailable"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -1,0 +1,209 @@
+[
+  {
+    "id": "mern-two-sum",
+    "track": "mern",
+    "title": "Two Sum Indices",
+    "difficulty": "Easy",
+    "description": "Given an integer array nums and an integer target, find the 0-based indices of the two numbers that add up to target. Input line 1 contains space-separated integers for nums, and line 2 contains target. Print the two indices separated by a space (smaller index first).",
+    "examples": [
+      {
+        "input": "2 7 11 15\n9",
+        "output": "0 1",
+        "explanation": "nums[0] + nums[1] = 2 + 7 = 9."
+      },
+      {
+        "input": "3 2 4\n6",
+        "output": "1 2",
+        "explanation": "nums[1] + nums[2] = 2 + 4 = 6."
+      }
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst nums = lines[0].trim().split(/\\s+/).map(Number);\nconst target = Number(lines[1].trim());\n\nfunction solve(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return `${seen.get(need)} ${i}`;\n    seen.set(nums[i], i);\n  }\n  return '';\n}\n\nconsole.log(solve(nums, target));\n",
+      "python": "import sys\nlines = sys.stdin.read().strip().splitlines()\nnums = list(map(int, lines[0].split()))\ntarget = int(lines[1].strip())\n\ndef solve(nums, target):\n    seen = {}\n    for i, val in enumerate(nums):\n        need = target - val\n        if need in seen:\n            return f\"{seen[need]} {i}\"\n        seen[val] = i\n    return \"\"\n\nprint(solve(nums, target))\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n        int[] nums = new int[parts.length];\n        for (int i = 0; i < parts.length; i++) nums[i] = Integer.parseInt(parts[i]);\n        int target = Integer.parseInt(sc.nextLine().trim());\n        Map<Integer, Integer> seen = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            int need = target - nums[i];\n            if (seen.containsKey(need)) {\n                System.out.println(seen.get(need) + \" \" + i);\n                return;\n            }\n            seen.put(nums[i], i);\n        }\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "2 7 11 15\n9", "expectedOutput": "0 1", "hidden": false },
+      { "id": 2, "stdin": "3 2 4\n6", "expectedOutput": "1 2", "hidden": false },
+      { "id": 3, "stdin": "-3 4 3 90\n0", "expectedOutput": "0 2", "hidden": true }
+    ]
+  },
+  {
+    "id": "mern-valid-parentheses",
+    "track": "mern",
+    "title": "Valid Balanced Parentheses",
+    "difficulty": "Easy",
+    "description": "Given a string containing only the characters '(', ')', '{', '}', '[' and ']', determine whether the brackets are properly closed and nested. Print true or false.",
+    "examples": [
+      {
+        "input": "()[]{}",
+        "output": "true",
+        "explanation": "Every opening bracket has a matching closing bracket in order."
+      },
+      {
+        "input": "([)]",
+        "output": "false",
+        "explanation": "Brackets cross instead of nesting properly."
+      }
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst s = fs.readFileSync(0, 'utf8').trim();\n\nfunction isValid(str) {\n  const pairs = { ')': '(', '}': '{', ']': '[' };\n  const stack = [];\n  for (const ch of str) {\n    if (ch === '(' || ch === '{' || ch === '[') {\n      stack.push(ch);\n    } else if (stack.pop() !== pairs[ch]) {\n      return false;\n    }\n  }\n  return stack.length === 0;\n}\n\nconsole.log(String(isValid(s)));\n",
+      "python": "import sys\ns = sys.stdin.read().strip()\n\ndef is_valid(text):\n    pairs = {')': '(', '}': '{', ']': '['}\n    stack = []\n    for ch in text:\n        if ch in '({[':\n            stack.append(ch)\n        elif not stack or stack.pop() != pairs.get(ch):\n            return False\n    return len(stack) == 0\n\nprint('true' if is_valid(s) else 'false')\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        Deque<Character> stack = new ArrayDeque<>();\n        boolean valid = true;\n        for (char ch : s.toCharArray()) {\n            if (ch == '(' || ch == '{' || ch == '[') {\n                stack.push(ch);\n            } else {\n                if (stack.isEmpty()) { valid = false; break; }\n                char open = stack.pop();\n                if ((ch == ')' && open != '(') || (ch == '}' && open != '{') || (ch == ']' && open != '[')) {\n                    valid = false;\n                    break;\n                }\n            }\n        }\n        System.out.println(valid && stack.isEmpty());\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "()[]{}", "expectedOutput": "true", "hidden": false },
+      { "id": 2, "stdin": "([)]", "expectedOutput": "false", "hidden": false },
+      { "id": 3, "stdin": "{[()()]}", "expectedOutput": "true", "hidden": true }
+    ]
+  },
+  {
+    "id": "backend-first-unique-char",
+    "track": "backend",
+    "title": "First Non-Repeating Character",
+    "difficulty": "Easy",
+    "description": "Given a lowercase string representing a request trace token, find the 0-based index of the first character that appears exactly once. Print -1 if all characters repeat.",
+    "examples": [
+      {
+        "input": "mockmitra",
+        "output": "1",
+        "explanation": "'m' repeats; 'o' at index 1 occurs once."
+      },
+      {
+        "input": "aabb",
+        "output": "-1",
+        "explanation": "No character occurs once."
+      }
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst s = fs.readFileSync(0, 'utf8').trim();\n\nfunction firstUnique(str) {\n  const counts = new Map();\n  for (const ch of str) counts.set(ch, (counts.get(ch) || 0) + 1);\n  for (let i = 0; i < str.length; i++) {\n    if (counts.get(str[i]) === 1) return i;\n  }\n  return -1;\n}\n\nconsole.log(firstUnique(s));\n",
+      "python": "import sys\nfrom collections import Counter\ns = sys.stdin.read().strip()\ncounts = Counter(s)\nans = -1\nfor i, ch in enumerate(s):\n    if counts[ch] == 1:\n        ans = i\n        break\nprint(ans)\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        int[] freq = new int[256];\n        for (char c : s.toCharArray()) freq[c]++;\n        int ans = -1;\n        for (int i = 0; i < s.length(); i++) {\n            if (freq[s.charAt(i)] == 1) { ans = i; break; }\n        }\n        System.out.println(ans);\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "mockmitra", "expectedOutput": "1", "hidden": false },
+      { "id": 2, "stdin": "aabb", "expectedOutput": "-1", "hidden": false },
+      { "id": 3, "stdin": "dddccdbba", "expectedOutput": "8", "hidden": true }
+    ]
+  },
+  {
+    "id": "backend-max-subarray",
+    "track": "backend",
+    "title": "Peak Throughput Subarray",
+    "difficulty": "Medium",
+    "description": "Given a sequence of net throughput deltas (space-separated integers, possibly negative), compute the maximum sum of any contiguous non-empty subarray (Kadane's algorithm).",
+    "examples": [
+      {
+        "input": "-2 1 -3 4 -1 2 1 -5 4",
+        "output": "6",
+        "explanation": "Subarray [4, -1, 2, 1] has sum 6."
+      }
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst nums = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nlet cur = nums[0], best = nums[0];\nfor (let i = 1; i < nums.length; i++) {\n  cur = Math.max(nums[i], cur + nums[i]);\n  best = Math.max(best, cur);\n}\nconsole.log(best);\n",
+      "python": "import sys\nnums = list(map(int, sys.stdin.read().strip().split()))\ncur = best = nums[0]\nfor x in nums[1:]:\n    cur = max(x, cur + x)\n    best = max(best, cur)\nprint(best)\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n        int cur = Integer.parseInt(parts[0]);\n        int best = cur;\n        for (int i = 1; i < parts.length; i++) {\n            int x = Integer.parseInt(parts[i]);\n            cur = Math.max(x, cur + x);\n            best = Math.max(best, cur);\n        }\n        System.out.println(best);\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "-2 1 -3 4 -1 2 1 -5 4", "expectedOutput": "6", "hidden": false },
+      { "id": 2, "stdin": "1", "expectedOutput": "1", "hidden": false },
+      { "id": 3, "stdin": "-5 -2 -9 -1", "expectedOutput": "-1", "hidden": true }
+    ]
+  },
+  {
+    "id": "java-balanced-brackets",
+    "track": "java",
+    "title": "Balanced Expression Validator",
+    "difficulty": "Easy",
+    "description": "Validate whether an expression containing '(', ')', '{', '}', '[' and ']' is balanced. Print true or false.",
+    "examples": [
+      {
+        "input": "{[()]}",
+        "output": "true",
+        "explanation": "All nested delimiters match in LIFO order."
+      }
+    ],
+    "starterCode": {
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        Deque<Character> stack = new ArrayDeque<>();\n        boolean ok = true;\n        for (char c : s.toCharArray()) {\n            if (c == '(' || c == '{' || c == '[') stack.push(c);\n            else if (stack.isEmpty()) { ok = false; break; }\n            else {\n                char top = stack.pop();\n                if ((c == ')' && top != '(') || (c == '}' && top != '{') || (c == ']' && top != '[')) { ok = false; break; }\n            }\n        }\n        System.out.println(ok && stack.isEmpty());\n    }\n}\n",
+      "javascript": "const fs = require('fs');\nconst s = fs.readFileSync(0, 'utf8').trim();\nconst map = { ')': '(', '}': '{', ']': '[' };\nconst stack = [];\nlet ok = true;\nfor (const c of s) {\n  if ('({['.includes(c)) stack.push(c);\n  else if (stack.pop() !== map[c]) { ok = false; break; }\n}\nconsole.log(String(ok && stack.length === 0));\n",
+      "python": "import sys\ns = sys.stdin.read().strip()\nmap_b = {')': '(', '}': '{', ']': '['}\nst = []\nok = True\nfor c in s:\n    if c in '({[': st.append(c)\n    elif not st or st.pop() != map_b.get(c): ok = False; break\nprint('true' if ok and not st else 'false')\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "{[()]}", "expectedOutput": "true", "hidden": false },
+      { "id": 2, "stdin": "(]", "expectedOutput": "false", "hidden": false },
+      { "id": 3, "stdin": "((()))[]{}", "expectedOutput": "true", "hidden": true }
+    ]
+  },
+  {
+    "id": "java-binary-search",
+    "track": "java",
+    "title": "Binary Search in Sorted IDs",
+    "difficulty": "Easy",
+    "description": "Given a sorted ascending list of space-separated integers on line 1 and a target integer on line 2, return the 0-based index of target or -1 if absent.",
+    "examples": [
+      {
+        "input": "-1 0 3 5 9 12\n9",
+        "output": "4",
+        "explanation": "9 is located at index 4."
+      }
+    ],
+    "starterCode": {
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n        int[] nums = new int[parts.length];\n        for (int i = 0; i < parts.length; i++) nums[i] = Integer.parseInt(parts[i]);\n        int target = Integer.parseInt(sc.nextLine().trim());\n        int lo = 0, hi = nums.length - 1, ans = -1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (nums[mid] == target) { ans = mid; break; }\n            if (nums[mid] < target) lo = mid + 1;\n            else hi = mid - 1;\n        }\n        System.out.println(ans);\n    }\n}\n",
+      "python": "import sys\nlines = sys.stdin.read().strip().splitlines()\nnums = list(map(int, lines[0].split()))\ntarget = int(lines[1].strip())\nlo, hi, ans = 0, len(nums) - 1, -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if nums[mid] == target: ans = mid; break\n    if nums[mid] < target: lo = mid + 1\n    else: hi = mid - 1\nprint(ans)\n",
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst nums = lines[0].trim().split(/\\s+/).map(Number);\nconst target = Number(lines[1].trim());\nlet lo = 0, hi = nums.length - 1, ans = -1;\nwhile (lo <= hi) {\n  const mid = (lo + hi) >> 1;\n  if (nums[mid] === target) { ans = mid; break; }\n  if (nums[mid] < target) lo = mid + 1;\n  else hi = mid - 1;\n}\nconsole.log(ans);\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "-1 0 3 5 9 12\n9", "expectedOutput": "4", "hidden": false },
+      { "id": 2, "stdin": "-1 0 3 5 9 12\n2", "expectedOutput": "-1", "hidden": false },
+      { "id": 3, "stdin": "10 20 30 40\n10", "expectedOutput": "0", "hidden": true }
+    ]
+  },
+  {
+    "id": "data-missing-number",
+    "track": "data_analyst",
+    "title": "Missing Telemetry Sequence ID",
+    "difficulty": "Easy",
+    "description": "Given n space-separated distinct integers taken from the range [0, n], find and print the single missing number.",
+    "examples": [
+      {
+        "input": "3 0 1",
+        "output": "2",
+        "explanation": "n = 3, so range is [0..3] and 2 is missing."
+      }
+    ],
+    "starterCode": {
+      "python": "import sys\nnums = list(map(int, sys.stdin.read().strip().split()))\nn = len(nums)\nexpected = n * (n + 1) // 2\nprint(expected - sum(nums))\n",
+      "javascript": "const fs = require('fs');\nconst nums = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);\nconst n = nums.length;\nconst expected = (n * (n + 1)) / 2;\nconsole.log(expected - nums.reduce((a, b) => a + b, 0));\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n        long n = parts.length;\n        long expected = n * (n + 1) / 2;\n        long sum = 0;\n        for (String p : parts) sum += Long.parseLong(p);\n        System.out.println(expected - sum);\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "3 0 1", "expectedOutput": "2", "hidden": false },
+      { "id": 2, "stdin": "0 1", "expectedOutput": "2", "hidden": false },
+      { "id": 3, "stdin": "9 6 4 2 3 5 7 0 1", "expectedOutput": "8", "hidden": true }
+    ]
+  },
+  {
+    "id": "data-deduplicate-sorted",
+    "track": "data_analyst",
+    "title": "Count Unique Metrics in Stream",
+    "difficulty": "Easy",
+    "description": "Given a sorted space-separated integer stream on a single line, return the count of unique values.",
+    "examples": [
+      {
+        "input": "1 1 2 2 3 4 4",
+        "output": "4",
+        "explanation": "Unique elements are 1, 2, 3, 4."
+      }
+    ],
+    "starterCode": {
+      "python": "import sys\nnums = list(map(int, sys.stdin.read().strip().split()))\nif not nums:\n    print(0)\nelse:\n    unique = 1\n    for i in range(1, len(nums)):\n        if nums[i] != nums[i - 1]:\n            unique += 1\n    print(unique)\n",
+      "javascript": "const fs = require('fs');\nconst raw = fs.readFileSync(0, 'utf8').trim();\nif (!raw) { console.log(0); } else {\n  const nums = raw.split(/\\s+/).map(Number);\n  let unique = 1;\n  for (let i = 1; i < nums.length; i++) if (nums[i] !== nums[i - 1]) unique++;\n  console.log(unique);\n}\n",
+      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        if (line.isEmpty()) { System.out.println(0); return; }\n        String[] parts = line.split(\"\\\\s+\");\n        int unique = 1;\n        for (int i = 1; i < parts.length; i++) {\n            if (!parts[i].equals(parts[i - 1])) unique++;\n        }\n        System.out.println(unique);\n    }\n}\n"
+    },
+    "testCases": [
+      { "id": 1, "stdin": "1 1 2 2 3 4 4", "expectedOutput": "4", "hidden": false },
+      { "id": 2, "stdin": "5 5 5", "expectedOutput": "1", "hidden": false },
+      { "id": 3, "stdin": "-10 -5 -5 0 1 1 9", "expectedOutput": "5", "hidden": true }
+    ]
+  }
+]

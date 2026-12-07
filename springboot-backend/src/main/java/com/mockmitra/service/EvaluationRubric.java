@@ -290,6 +290,47 @@ public final class EvaluationRubric {
                 && data.get("experience_summary") instanceof String;
     }
 
+    public static Map<String, Object> codeReviewSchema() {
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("code_correctness", intScoreSchema());
+        properties.put("approach_quality", intScoreSchema());
+        properties.put("style_score", intScoreSchema());
+        properties.put("time_complexity", Map.of("type", "STRING"));
+        properties.put("space_complexity", Map.of("type", "STRING"));
+        properties.put("complexity_review", Map.of("type", "STRING"));
+        properties.put("style_feedback", stringArraySchema());
+        properties.put("strengths", stringArraySchema());
+        properties.put("improvements", stringArraySchema());
+        properties.put("review_summary", Map.of("type", "STRING"));
+
+        return Map.of(
+                "type", "OBJECT",
+                "properties", properties,
+                "required", List.of(
+                        "code_correctness",
+                        "approach_quality",
+                        "style_score",
+                        "time_complexity",
+                        "space_complexity",
+                        "complexity_review",
+                        "style_feedback",
+                        "strengths",
+                        "improvements",
+                        "review_summary"
+                )
+        );
+    }
+
+    public static boolean isValidCodeReview(Map<String, Object> data) {
+        return data != null
+                && data.get("code_correctness") instanceof Number
+                && data.get("approach_quality") instanceof Number
+                && data.get("style_score") instanceof Number
+                && data.get("time_complexity") instanceof String
+                && data.get("space_complexity") instanceof String
+                && data.get("review_summary") instanceof String;
+    }
+
     public static int clampScore(Object value) {
         if (value instanceof Number n) {
             return Math.max(0, Math.min(100, (int) Math.round(n.doubleValue())));

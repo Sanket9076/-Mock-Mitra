@@ -228,4 +228,74 @@ class InterviewServiceTest {
 
         verify(resumeService).deleteProfile("Alice");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void submitAndAnalyzeAttachesCodingReviewAndSectionWhenCodingSubmissionPresent() {
+        when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, Object> baseReport = Map.of(
+                "overall_score", 84,
+                "metrics", Map.of(
+                        "communication", 82,
+                        "technical_depth", 85,
+                        "correctness", 86,
+                        "confidence", 83,
+                        "overall", 84
+                ),
+                "section_analysis", List.of(Map.of("section_name", "Technical", "score", 84, "comments", "Good")),
+                "question_feedback", List.of(Map.of(
+                        "question", "Explain hashing.",
+                        "score", 84,
+                        "strengths", List.of("Clear"),
+                        "weaknesses", List.of("Brief"),
+                        "ideal_answer_summary", "Hashes map keys in O(1) average."
+                )),
+                "weak_areas", List.of(),
+                "improvement_plan", List.of(),
+                "personalized_tips", List.of()
+        );
+        Map<String, Object> codingReview = Map.of(
+                "code_correctness", 100,
+                "approach_quality", 92,
+                "style_score", 89,
+                "time_complexity", "O(n)",
+                "space_complexity", "O(n)",
+                "complexity_review", "Uses hash map for linear-time solution.",
+                "style_feedback", List.of("Clean modular function."),
+                "strengths", List.of("Handles negative values cleanly."),
+                "improvements", List.of("Guard empty stdin."),
+                "review_summary", "All test cases passed with O(n) complexity."
+        );
+        when(aiService.callJson(anyString(), any(), any())).thenReturn(baseReport, codingReview);
+
+        SubmitInterviewRequest request = new SubmitInterviewRequest(
+                "Sanket",
+                "mern",
+                List.of(Map.of("question", "Explain hashing.", "answer", "Key to bucket mapping.")),
+                null,
+                null,
+                Map.of(
+                        "problemId", "mern-two-sum",
+                        "problemTitle", "Two Sum Indices",
+                        "language", "javascript",
+                        "sourceCode", "function solve() {}",
+                        "passedCount", 3,
+                        "totalCount", 3,
+                        "avgRuntimeMs", 14
+                )
+        );
+
+        Map<String, Object> result = interviewService.submitAndAnalyze(request);
+        assertNotNull(result.get("coding_review"));
+        Map<String, Object> cr = (Map<String, Object>) result.get("coding_review");
+        assertEquals(100, cr.get("code_correctness"));
+        assertEquals(92, cr.get("approach_quality"));
+        assertEquals("O(n)", cr.get("time_complexity"));
+        assertEquals(3, cr.get("passed_tests"));
+        assertEquals(14L, cr.get("avg_runtime_ms"));
+
+        List<Map<String, Object>> sections = (List<Map<String, Object>>) result.get("section_analysis");
+        assertTrue(sections.stream().anyMatch(s -> "Coding Round".equals(s.get("section_name"))));
+    }
 }

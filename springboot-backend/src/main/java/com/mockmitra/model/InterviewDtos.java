@@ -34,6 +34,16 @@ public class InterviewDtos {
             String techStack,
             List<Map<String, Object>> qnaHistory,
             Integer overallScore,
-            Map<String, Object> finalReport
-    ) {}
+            Map<String, Object> finalReport,
+            Map<String, Object> codingSubmission
+    ) {
+        public SubmitInterviewRequest(
+                String username,
+                String techStack,
+                List<Map<String, Object>> qnaHistory,
+                Integer overallScore,
+                Map<String, Object> finalReport) {
+            this(username, techStack, qnaHistory, overallScore, finalReport, null);
+        }
+    }
 }
