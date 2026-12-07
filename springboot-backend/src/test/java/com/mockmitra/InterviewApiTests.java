@@ -21,6 +21,7 @@ import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.InterviewService;
 import com.mockmitra.service.QuestionBankService;
 import com.mockmitra.service.RateLimitService;
+import com.mockmitra.service.ResumeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -57,7 +58,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         QuestionBankService.class,
         RateLimitService.class,
         RateLimitInterceptor.class,
-        WebMvcConfig.class
+        WebMvcConfig.class,
+        ResumeService.class
 })
 @TestPropertySource(properties = "app.rate-limit.requests-per-minute=100")
 class InterviewApiTests {

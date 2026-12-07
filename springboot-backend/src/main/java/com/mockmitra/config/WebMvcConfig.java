@@ -20,6 +20,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/interview/generate-question",
                         "/api/interview/submit-and-analyze",
                         "/api/interview/evaluate-answer",
+                        "/api/resume/upload",
                         "/bot/chat"
                 );
     }

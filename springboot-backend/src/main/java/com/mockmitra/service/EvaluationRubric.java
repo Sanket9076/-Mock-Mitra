@@ -259,6 +259,37 @@ public final class EvaluationRubric {
         return normalized;
     }
 
+    public static Map<String, Object> resumeProfileSchema() {
+        Map<String, Object> projectItem = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "name", Map.of("type", "STRING"),
+                        "summary", Map.of("type", "STRING"),
+                        "tech_stack", stringArraySchema()
+                ),
+                "required", List.of("name", "summary", "tech_stack")
+        );
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("skills", stringArraySchema());
+        properties.put("projects", Map.of("type", "ARRAY", "items", projectItem));
+        properties.put("recommended_track", Map.of("type", "STRING"));
+        properties.put("experience_summary", Map.of("type", "STRING"));
+
+        return Map.of(
+                "type", "OBJECT",
+                "properties", properties,
+                "required", List.of("skills", "projects", "recommended_track", "experience_summary")
+        );
+    }
+
+    public static boolean isValidResumeProfile(Map<String, Object> data) {
+        return data != null
+                && data.get("skills") instanceof List<?>
+                && data.get("projects") instanceof List<?>
+                && data.get("experience_summary") instanceof String;
+    }
+
     public static int clampScore(Object value) {
         if (value instanceof Number n) {
             return Math.max(0, Math.min(100, (int) Math.round(n.doubleValue())));

@@ -15,8 +15,19 @@ public class InterviewDtos {
             String section,
             String difficulty,
             List<String> history,
-            String lastAnswer
-    ) {}
+            String lastAnswer,
+            String focusTrack,
+            Map<String, Object> resumeContext
+    ) {
+        public GenerateQuestionRequest(
+                String techStack,
+                String section,
+                String difficulty,
+                List<String> history,
+                String lastAnswer) {
+            this(techStack, section, difficulty, history, lastAnswer, null, null);
+        }
+    }
 
     public record SubmitInterviewRequest(
             String username,

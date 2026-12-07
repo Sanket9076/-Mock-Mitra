@@ -9,6 +9,7 @@ import com.mockmitra.service.AiService;
 import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.InterviewService;
 import com.mockmitra.service.QuestionBankService;
+import com.mockmitra.service.ResumeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -166,5 +167,65 @@ class InterviewServiceTest {
         assertEquals("curated-bank-fallback", result.get("source"));
         assertNotNull(result.get("question"));
         assertFalse(String.valueOf(result.get("question")).isBlank());
+    }
+
+    @Test
+    void generateQuestionForResumeMixesPersonalizedAndTrackQuestions() {
+        Map<String, Object> resumeContext = Map.of(
+                "hasResume", true,
+                "fileName", "candidate.pdf",
+                "targetTrack", "java",
+                "skills", List.of("Java", "Spring Boot", "Redis"),
+                "projects", List.of(Map.of(
+                        "name", "Distributed Ledger Service",
+                        "summary", "Built idempotent settlement workers with Kafka and Redis.",
+                        "tech_stack", List.of("Java", "Kafka", "Redis")
+                )),
+                "experienceSummary", "2 years backend systems."
+        );
+
+        when(aiService.callJson(anyString(), any(), any())).thenReturn(Map.of(
+                "section", "Technical",
+                "difficulty", "Medium",
+                "question", "How did you enforce idempotency in Distributed Ledger Service using Redis?"
+        ));
+
+        // Slot 0: Resume personalized question referencing candidate project
+        Map<String, Object> q0 = interviewService.generateQuestion(new GenerateQuestionRequest(
+                "resume", "Technical", "Medium", List.of(), null, "java", resumeContext
+        ));
+        assertEquals("resume-personalized", q0.get("source"));
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(aiService).callJson(promptCaptor.capture(), any(), any());
+        assertTrue(promptCaptor.getValue().contains("Distributed Ledger Service"));
+        assertTrue(promptCaptor.getValue().contains("Redis"));
+
+        // Slot 2 (every 3rd question): mixes in track question from QuestionBankService
+        Map<String, Object> q2 = interviewService.generateQuestion(new GenerateQuestionRequest(
+                "resume", "Technical", "Medium", List.of("Q1", "Q2"), null, "java", resumeContext
+        ));
+        assertEquals("resume-track-mix", q2.get("source"));
+        assertNotNull(q2.get("question"));
+    }
+
+    @Test
+    void submitAndAnalyzePurgesServerSideResumeProfileWhenFinished() {
+        QuestionBankService bankService = new QuestionBankService(new ObjectMapper());
+        bankService.loadQuestionBank();
+        ResumeService resumeService = mock(ResumeService.class);
+        InterviewService svc = new InterviewService(bankService, aiService, interviewRepository, new ObjectMapper(), resumeService, true);
+
+        when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(aiService.callJson(anyString(), any(), any())).thenThrow(new AiUnavailableException("down"));
+
+        svc.submitAndAnalyze(new SubmitInterviewRequest(
+                "Alice",
+                "resume",
+                List.of(Map.of("question", "Tell me about your project", "answer", "Built API gateway.")),
+                null,
+                null
+        ));
+
+        verify(resumeService).deleteProfile("Alice");
     }
 }

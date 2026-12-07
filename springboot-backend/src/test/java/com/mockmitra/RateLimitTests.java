@@ -15,6 +15,7 @@ import com.mockmitra.service.InterviewService;
 import com.mockmitra.service.QuestionBankService;
 import com.mockmitra.service.RateLimitService;
 import com.mockmitra.service.RateLimitService.RateLimitDecision;
+import com.mockmitra.service.ResumeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -91,7 +92,8 @@ class RateLimitServiceTest {
         QuestionBankService.class,
         RateLimitService.class,
         RateLimitInterceptor.class,
-        WebMvcConfig.class
+        WebMvcConfig.class,
+        ResumeService.class
 })
 @TestPropertySource(properties = {
         "app.rate-limit.enabled=true",

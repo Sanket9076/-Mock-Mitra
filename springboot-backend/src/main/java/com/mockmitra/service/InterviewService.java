@@ -7,13 +7,21 @@ import com.mockmitra.model.InterviewDtos.GenerateQuestionRequest;
 import com.mockmitra.model.InterviewDtos.SubmitInterviewRequest;
 import com.mockmitra.repository.InterviewRepository;
 import com.mockmitra.service.QuestionBankService.BankQuestion;
+import com.mockmitra.service.ResumeService.ResumeProfile;
+import com.mockmitra.service.ResumeService.ResumeProject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,16 +34,38 @@ public class InterviewService {
     private final AiService aiService;
     private final InterviewRepository interviewRepository;
     private final ObjectMapper objectMapper;
+    private final ResumeService resumeService;
+    private final boolean autoDeleteResumeOnFinish;
+
+    @Autowired
+    public InterviewService(
+            QuestionBankService questionBankService,
+            AiService aiService,
+            InterviewRepository interviewRepository,
+            ObjectMapper objectMapper,
+            ResumeService resumeService,
+            @Value("${app.resume.auto-delete-on-finish:true}") boolean autoDeleteResumeOnFinish) {
+        this.questionBankService = questionBankService;
+        this.aiService = aiService;
+        this.interviewRepository = interviewRepository;
+        this.objectMapper = objectMapper;
+        this.resumeService = resumeService;
+        this.autoDeleteResumeOnFinish = autoDeleteResumeOnFinish;
+    }
 
     public InterviewService(
             QuestionBankService questionBankService,
             AiService aiService,
             InterviewRepository interviewRepository,
             ObjectMapper objectMapper) {
-        this.questionBankService = questionBankService;
-        this.aiService = aiService;
-        this.interviewRepository = interviewRepository;
-        this.objectMapper = objectMapper;
+        this(
+                questionBankService,
+                aiService,
+                interviewRepository,
+                objectMapper,
+                new ResumeService(aiService, 5_242_880L, 120L),
+                true
+        );
     }
 
     public Map<String, Object> generateQuestion(GenerateQuestionRequest req) {
@@ -43,6 +73,10 @@ public class InterviewService {
         String section = defaultIfBlank(req.section(), "Technical");
         String difficulty = defaultIfBlank(req.difficulty(), "Medium");
         List<String> history = req.history() != null ? req.history() : List.of();
+
+        if (isResumeTrack(techStack)) {
+            return generateResumeMixedQuestion(req, section, difficulty, history);
+        }
 
         Optional<BankQuestion> bankQuestion = questionBankService.pickQuestion(techStack, history);
         if (bankQuestion.isPresent()) {
@@ -54,44 +88,7 @@ public class InterviewService {
             return result;
         }
 
-        String crossQuestionClause = (req.lastAnswer() != null && !req.lastAnswer().isBlank())
-                ? "\nCandidate's previous answer: \"" + req.lastAnswer() + "\". Probe deeper into this answer when appropriate."
-                : "";
-
-        String prompt = """
-                Act as an expert technical interviewer. Generate ONE %s level interview question for a %s position, focusing on %s.
-                Previous questions asked (DO NOT REPEAT): %s%s
-                Return ONLY JSON: {"section": "%s", "difficulty": "%s", "question": ""}"""
-                .formatted(difficulty, techStack, section, toJson(history), crossQuestionClause, section, difficulty);
-
-        try {
-            Map<String, Object> generated = aiService.callJson(
-                    prompt,
-                    EvaluationRubric.questionSchema(),
-                    EvaluationRubric::isValidQuestion
-            );
-            Map<String, Object> result = new HashMap<>(generated);
-            result.putIfAbsent("source", "ai");
-            result.putIfAbsent("degraded", false);
-            return result;
-        } catch (Exception e) {
-            log.warn("AI question generation failed, falling back to curated question bank: {}", e.getMessage());
-            Optional<BankQuestion> crossTrackFallback = pickFallbackBankQuestion(techStack, history);
-            Map<String, Object> fallback = new HashMap<>();
-            fallback.put("section", section);
-            if (crossTrackFallback.isPresent()) {
-                BankQuestion q = crossTrackFallback.get();
-                fallback.put("difficulty", defaultIfBlank(q.level(), difficulty));
-                fallback.put("question", q.question());
-                fallback.put("source", "curated-bank-fallback");
-            } else {
-                fallback.put("difficulty", difficulty);
-                fallback.put("question", "Describe a complex architectural challenge you solved using " + techStack + ".");
-                fallback.put("source", "static-fallback");
-            }
-            fallback.put("degraded", true);
-            return fallback;
-        }
+        return generateAiOrFallbackQuestion(techStack, section, difficulty, history, req.lastAnswer());
     }
 
     public Map<String, Object> submitAndAnalyze(SubmitInterviewRequest req) {
@@ -138,6 +135,7 @@ public class InterviewService {
             interview.setFinalReport(report);
             interview.setOverallScore(overallScore);
             interviewRepository.save(interview);
+            cleanupResumeIfFinished(techStack, username);
             return report;
         } catch (Exception e) {
             log.error("Final report generation failed: {}", e.getMessage());
@@ -145,6 +143,7 @@ public class InterviewService {
             interview.setFinalReport(fallback);
             interview.setOverallScore(0);
             interviewRepository.save(interview);
+            cleanupResumeIfFinished(techStack, username);
             return fallback;
         }
     }
@@ -263,6 +262,192 @@ public class InterviewService {
             }
         }
         return questionBankService.pickQuestion(primaryTrack, history);
+    }
+
+    private boolean isResumeTrack(String techStack) {
+        return techStack != null && techStack.toLowerCase(Locale.ROOT).contains("resume");
+    }
+
+    private Map<String, Object> generateResumeMixedQuestion(
+            GenerateQuestionRequest req,
+            String section,
+            String difficulty,
+            List<String> history) {
+        String authUser = resolveAuthenticatedUsername(null);
+        Optional<ResumeProfile> profileOpt = resumeService.fromClientContext(req.resumeContext());
+        if (profileOpt.isEmpty() && authUser != null) {
+            profileOpt = resumeService.getProfile(authUser);
+        }
+
+        String focusTrack = defaultIfBlank(
+                req.focusTrack(),
+                profileOpt.map(ResumeProfile::targetTrack).orElse("node")
+        );
+
+        // Mix pattern: every 3rd question tests core track fundamentals; other slots probe the candidate's resume projects & skills
+        boolean trackSlot = (history.size() % 3 == 2) || profileOpt.isEmpty();
+        if (trackSlot) {
+            Optional<BankQuestion> bankQ = questionBankService.pickQuestion(focusTrack, history);
+            if (bankQ.isPresent()) {
+                BankQuestion q = bankQ.get();
+                Map<String, Object> result = new HashMap<>();
+                result.put("section", section);
+                result.put("difficulty", defaultIfBlank(q.level(), difficulty));
+                result.put("question", q.question());
+                result.put("source", "resume-track-mix");
+                result.put("degraded", false);
+                return result;
+            }
+        }
+
+        if (profileOpt.isEmpty()) {
+            return generateAiOrFallbackQuestion(focusTrack, section, difficulty, history, req.lastAnswer());
+        }
+
+        ResumeProfile profile = profileOpt.get();
+        List<ResumeProject> projects = profile.projects();
+        List<String> skills = profile.skills();
+        String focusProjectInfo = "";
+        if (!projects.isEmpty()) {
+            ResumeProject targetProject = projects.get(history.size() % projects.size());
+            focusProjectInfo = "Target project to prioritize: \"" + targetProject.name() + "\" ("
+                    + targetProject.summary() + ", tech: " + String.join(", ", targetProject.techStack()) + ").";
+        }
+
+        String crossQuestionClause = (req.lastAnswer() != null && !req.lastAnswer().isBlank())
+                ? "\nCandidate's previous answer: \"" + req.lastAnswer() + "\". Probe deeper if relevant."
+                : "";
+
+        String prompt = """
+                Act as an expert technical interviewer conducting a Resume-Personalized Interview for a %s candidate.
+                Candidate skills: %s
+                Candidate projects: %s
+                Experience summary: %s
+                %s
+
+                Generate ONE %s level question in section "%s" that asks specifically about the candidate's own projects, architectural decisions, debugging challenges, or real usage of their listed tech stack.
+                Previous questions asked (DO NOT REPEAT): %s%s
+                Return ONLY JSON: {"section": "%s", "difficulty": "%s", "question": ""}"""
+                .formatted(
+                        focusTrack,
+                        toJson(skills),
+                        toJson(projects.stream().map(ResumeProject::toMap).toList()),
+                        profile.experienceSummary(),
+                        focusProjectInfo,
+                        difficulty,
+                        section,
+                        toJson(history),
+                        crossQuestionClause,
+                        section,
+                        difficulty
+                );
+
+        try {
+            Map<String, Object> generated = aiService.callJson(
+                    prompt,
+                    EvaluationRubric.questionSchema(),
+                    EvaluationRubric::isValidQuestion
+            );
+            Map<String, Object> result = new HashMap<>(generated);
+            result.put("source", "resume-personalized");
+            result.put("degraded", false);
+            return result;
+        } catch (Exception e) {
+            log.warn("AI resume question generation failed ({}), using project/skill fallback.", e.getMessage());
+            Map<String, Object> fallback = new HashMap<>();
+            fallback.put("section", section);
+            fallback.put("difficulty", difficulty);
+            if (!projects.isEmpty()) {
+                ResumeProject project = projects.get(history.size() % projects.size());
+                String qText = "In your project \"" + project.name()
+                        + "\", what was the hardest technical bottleneck or architecture trade-off you handled?";
+                if (!history.contains(qText)) {
+                    fallback.put("question", qText);
+                    fallback.put("source", "resume-project-fallback");
+                    fallback.put("degraded", true);
+                    return fallback;
+                }
+            }
+            if (!skills.isEmpty()) {
+                String skill = skills.get(history.size() % skills.size());
+                fallback.put("question", "Your resume highlights " + skill
+                        + ". Walk through a production bug or performance issue you solved using " + skill + ".");
+                fallback.put("source", "resume-skill-fallback");
+                fallback.put("degraded", true);
+                return fallback;
+            }
+            fallback.put("question", "Walk me through the architecture and biggest technical challenge in your most recent project.");
+            fallback.put("source", "static-fallback");
+            fallback.put("degraded", true);
+            return fallback;
+        }
+    }
+
+    private Map<String, Object> generateAiOrFallbackQuestion(
+            String techStack,
+            String section,
+            String difficulty,
+            List<String> history,
+            String lastAnswer) {
+        String crossQuestionClause = (lastAnswer != null && !lastAnswer.isBlank())
+                ? "\nCandidate's previous answer: \"" + lastAnswer + "\". Probe deeper into this answer when appropriate."
+                : "";
+
+        String prompt = """
+                Act as an expert technical interviewer. Generate ONE %s level interview question for a %s position, focusing on %s.
+                Previous questions asked (DO NOT REPEAT): %s%s
+                Return ONLY JSON: {"section": "%s", "difficulty": "%s", "question": ""}"""
+                .formatted(difficulty, techStack, section, toJson(history), crossQuestionClause, section, difficulty);
+
+        try {
+            Map<String, Object> generated = aiService.callJson(
+                    prompt,
+                    EvaluationRubric.questionSchema(),
+                    EvaluationRubric::isValidQuestion
+            );
+            Map<String, Object> result = new HashMap<>(generated);
+            result.putIfAbsent("source", "ai");
+            result.putIfAbsent("degraded", false);
+            return result;
+        } catch (Exception e) {
+            log.warn("AI question generation failed, falling back to curated question bank: {}", e.getMessage());
+            Optional<BankQuestion> crossTrackFallback = pickFallbackBankQuestion(techStack, history);
+            Map<String, Object> fallback = new HashMap<>();
+            fallback.put("section", section);
+            if (crossTrackFallback.isPresent()) {
+                BankQuestion q = crossTrackFallback.get();
+                fallback.put("difficulty", defaultIfBlank(q.level(), difficulty));
+                fallback.put("question", q.question());
+                fallback.put("source", "curated-bank-fallback");
+            } else {
+                fallback.put("difficulty", difficulty);
+                fallback.put("question", "Describe a complex architectural challenge you solved using " + techStack + ".");
+                fallback.put("source", "static-fallback");
+            }
+            fallback.put("degraded", true);
+            return fallback;
+        }
+    }
+
+    private void cleanupResumeIfFinished(String techStack, String requestUsername) {
+        if (!autoDeleteResumeOnFinish || !isResumeTrack(techStack)) {
+            return;
+        }
+        String authUser = resolveAuthenticatedUsername(null);
+        if (authUser != null) {
+            resumeService.deleteProfile(authUser);
+        }
+        if (requestUsername != null && !requestUsername.isBlank()) {
+            resumeService.deleteProfile(requestUsername);
+        }
+    }
+
+    private String resolveAuthenticatedUsername(String fallback) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
+            return auth.getName();
+        }
+        return fallback;
     }
 
     private String toJson(Object value) {
