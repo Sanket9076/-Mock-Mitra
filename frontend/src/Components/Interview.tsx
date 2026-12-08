@@ -185,12 +185,14 @@ export const Interview = () => {
   const transcriptRef = useRef<HTMLDivElement>(null);
   const ignoreLateSpeechUntilRef = useRef<number>(0);
 
-  const clearSpokenAnswer = async () => {
+  const clearSpokenAnswer = () => {
     ignoreLateSpeechUntilRef.current = Date.now() + 500;
-    try {
-      await SpeechRecognition.abortListening();
-    } catch {
-      SpeechRecognition.stopListening();
+    if (listening) {
+      try {
+        SpeechRecognition.abortListening();
+      } catch {
+        SpeechRecognition.stopListening();
+      }
     }
     resetTranscript();
   };
@@ -291,7 +293,7 @@ export const Interview = () => {
   const fetchNextQuestion = async (providedHistory?: QnaRecord[]) => {
   setTimeLeft(60);
   setIsLoading(true);
-  await clearSpokenAnswer();
+  clearSpokenAnswer();
 
   let section = "Technical";
   let difficulty = "Easy";
@@ -366,7 +368,7 @@ export const Interview = () => {
             };
             setQnaHistory(prev => [...prev, newRecord]);
             setScoreHistory(prev => [...prev, 0]);
-            await clearSpokenAnswer();
+            clearSpokenAnswer();
             if (currentIndex < TOTAL_QUESTIONS - 1) {
                 setCurrentIndex(prev => prev + 1);
                 fetchNextQuestion([...qnaHistory, newRecord]);
@@ -383,7 +385,7 @@ export const Interview = () => {
 
     setStatusMessage(null);
     const finalAnswer = transcript.trim();
-    await clearSpokenAnswer();
+    clearSpokenAnswer();
     
     const newRecord: QnaRecord = {
         question: currentQuestion.question,
