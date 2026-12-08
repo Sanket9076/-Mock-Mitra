@@ -142,6 +142,7 @@ public class InterviewService {
             int overallScore = EvaluationRubric.clampScore(report.get("overall_score"));
 
             mergeQuestionFeedbackIntoHistory(qnaHistory, report);
+            report.put("interview_id", interview.getId());
             interview.setQnaHistory(qnaHistory);
             interview.setFinalReport(report);
             interview.setOverallScore(overallScore);
@@ -347,6 +348,13 @@ public class InterviewService {
 
     public List<Interview> getHistory(String username) {
         return interviewRepository.findByUsernameOrderByDateDesc(username);
+    }
+
+    public Optional<Interview> getInterviewById(String id) {
+        if (id == null || id.isBlank()) {
+            return Optional.empty();
+        }
+        return interviewRepository.findById(id);
     }
 
     @SuppressWarnings("unchecked")

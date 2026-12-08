@@ -19,6 +19,7 @@ import com.mockmitra.security.JwtService;
 import com.mockmitra.service.AiService;
 import com.mockmitra.service.AiUnavailableException;
 import com.mockmitra.service.InterviewService;
+import com.mockmitra.service.PdfReportService;
 import com.mockmitra.service.QuestionBankService;
 import com.mockmitra.service.RateLimitService;
 import com.mockmitra.service.ResumeService;
@@ -55,6 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         JwtService.class,
         JwtAuthenticationFilter.class,
         InterviewService.class,
+        PdfReportService.class,
         QuestionBankService.class,
         RateLimitService.class,
         RateLimitInterceptor.class,
@@ -267,5 +269,48 @@ class InterviewApiTests {
                         .content(objectMapper.writeValueAsString(Map.of("prompt", "Hello"))))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string("AI assistant is temporarily busy or unavailable. Please try again in a moment."));
+    }
+
+    @Test
+    void downloadReportPdfReturnsPdfForOwnerAndRejectsOtherUsers() throws Exception {
+        Interview interview = new Interview(
+                "Sanket",
+                "java",
+                85,
+                List.of(Map.of("question", "What is JVM?", "answer", "Runs bytecode.")),
+                Map.of(
+                        "overall_score", 85,
+                        "metrics", Map.of("communication", 82, "technical_depth", 86, "correctness", 88, "confidence", 84, "overall", 85),
+                        "weak_areas", List.of("GC tuning"),
+                        "improvement_plan", List.of("Practice G1GC flags"),
+                        "question_feedback", List.of(Map.of("question", "What is JVM?", "score", 85, "ideal_answer_summary", "Executes Java bytecode."))
+                )
+        );
+        interview.setId("int-99");
+        when(interviewRepository.findById("int-99")).thenReturn(Optional.of(interview));
+        when(interviewRepository.findById("missing")).thenReturn(Optional.empty());
+
+        String ownerToken = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        String otherToken = jwtService.generateToken("u-2", "OtherUser", "other@example.com");
+
+        byte[] pdfBytes = mockMvc.perform(get("/api/interview/int-99/report.pdf")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"mock-mitra-report-int-99.pdf\""))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        String pdfHeader = new String(pdfBytes, 0, Math.min(8, pdfBytes.length));
+        org.junit.jupiter.api.Assertions.assertTrue(pdfHeader.startsWith("%PDF-"));
+
+        mockMvc.perform(get("/api/interview/int-99/report.pdf")
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/interview/missing/report.pdf")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
     }
 }

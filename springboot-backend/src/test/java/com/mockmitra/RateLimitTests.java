@@ -12,6 +12,7 @@ import com.mockmitra.security.JwtAuthenticationFilter;
 import com.mockmitra.security.JwtService;
 import com.mockmitra.service.AiService;
 import com.mockmitra.service.InterviewService;
+import com.mockmitra.service.PdfReportService;
 import com.mockmitra.service.QuestionBankService;
 import com.mockmitra.service.RateLimitService;
 import com.mockmitra.service.RateLimitService.RateLimitDecision;
@@ -89,6 +90,7 @@ class RateLimitServiceTest {
         JwtService.class,
         JwtAuthenticationFilter.class,
         InterviewService.class,
+        PdfReportService.class,
         QuestionBankService.class,
         RateLimitService.class,
         RateLimitInterceptor.class,
