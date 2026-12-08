@@ -1,12 +1,15 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getInterviewHistory } from '../api/interview';
+import { getUserAnalytics, downloadInterviewPdf, UserAnalyticsResponse } from '../api/analytics';
+import { ProgressAnalyticsPanel } from '../Components/ProgressAnalyticsPanel';
+import { extractApiError } from '../api/http';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   HiArrowPath, HiChevronRight, HiXCircle, HiClock,
   HiCalendar, HiLightBulb, HiSparkles, HiChartBar,
   HiCheckBadge, HiChartPie, HiRocketLaunch,
-  HiCommandLine
+  HiArrowDownTray, HiArrowLeft
 } from 'react-icons/hi2';
 
 const Spline = lazy(() => import('@splinetool/react-spline'));
@@ -159,7 +162,10 @@ const MetricsVisualizer = ({ metrics }: any) => {
 export const Dashboard = () => {
   const navigate = useNavigate();
   const [history, setHistory] = useState<any[]>([]);
+  const [analytics, setAnalytics] = useState<UserAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [selectedInterview, setSelectedInterview] = useState<any | null>(null);
   const username = localStorage.getItem('mock_mitra_user') || 'User';
 
@@ -175,12 +181,31 @@ export const Dashboard = () => {
 
   const fetchHistory = async () => {
     try {
-      const data = await getInterviewHistory(username);
-      setHistory(data);
+      const [historyData, analyticsData] = await Promise.all([
+        getInterviewHistory(username),
+        getUserAnalytics(username).catch(() => null)
+      ]);
+      setHistory(historyData);
+      if (analyticsData) {
+        setAnalytics(analyticsData);
+      }
     } catch (err) {
       console.error("Failed to fetch history:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadPdf = async (interviewId: string) => {
+    if (!interviewId || downloadingPdf) return;
+    setDownloadingPdf(true);
+    setPdfError(null);
+    try {
+      await downloadInterviewPdf(interviewId);
+    } catch (err) {
+      setPdfError(extractApiError(err, 'Unable to download PDF report.'));
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -232,7 +257,15 @@ export const Dashboard = () => {
           </div>
           <div className="flex flex-col items-end gap-2 text-right">
             <p className="text-[#94A3B8] font-medium tracking-wide">Review your professional evaluation history</p>
-            <div className="w-24 h-px bg-gradient-to-r from-transparent via-[#A855F7]/50 to-transparent" />
+            {selectedInterview && (
+              <button
+                type="button"
+                onClick={() => setSelectedInterview(null)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/30 text-xs font-bold text-purple-200 transition-colors"
+              >
+                <HiArrowLeft size={14} /> Progress Analytics Overview
+              </button>
+            )}
           </div>
         </header>
 
@@ -356,11 +389,25 @@ export const Dashboard = () => {
                             style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
                             Executive Summary
                           </h2>
-                          <div className="flex items-center gap-4 text-xs font-bold text-[#94A3B8]/60">
+                          <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-[#94A3B8]/60">
                             <span className="flex items-center gap-2"><HiCalendar /> {new Date(selectedInterview.date).toLocaleDateString()}</span>
                             <span className="w-1 h-1 rounded-full bg-[#7C3AED]/40" />
                             <span>ID: {selectedInterview._id?.slice(-8).toUpperCase()}</span>
+                            {selectedInterview._id && (
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPdf(selectedInterview._id)}
+                                disabled={downloadingPdf}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#A855F7]/20 hover:bg-[#A855F7]/35 border border-[#A855F7]/40 text-purple-200 text-xs font-bold transition-colors disabled:opacity-50"
+                              >
+                                <HiArrowDownTray size={14} />
+                                {downloadingPdf ? 'Preparing PDF...' : 'Download PDF Report'}
+                              </button>
+                            )}
                           </div>
+                          {pdfError && (
+                            <p role="alert" className="text-xs text-red-300 font-medium">{pdfError}</p>
+                          )}
                         </div>
 
                         {/* Score Circle */}
@@ -551,36 +598,10 @@ export const Dashboard = () => {
                   </motion.div>
 
                 ) : (
-                  <div className="h-full rounded-[2.5rem] flex flex-col items-center justify-center text-center p-12 space-y-8"
-                    style={{
-                      background: 'rgba(2, 6, 23, 0.4)',
-                      border: '1px dashed rgba(124, 58, 237, 0.2)',
-                      backdropFilter: 'blur(12px)',
-                    }}>
-                    <div className="relative">
-                      <div className="absolute inset-0 bg-[#7C3AED]/20 blur-2xl rounded-full" />
-                      <div className="w-24 h-24 rounded-[2rem] flex items-center justify-center text-5xl text-[#A855F7]/40 relative z-10"
-                        style={{ background: 'rgba(124, 58, 237, 0.08)', border: '1px solid rgba(124, 58, 237, 0.2)' }}>
-                        <HiCommandLine />
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <h3 className="text-3xl font-black tracking-tight text-[#F8FAFC]"
-                        style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-                        Select a session report
-                      </h3>
-                      <p className="text-[#94A3B8] max-w-sm mx-auto font-medium">
-                        Choose a technical evaluation from the timeline to initialize the deep-dive analytics report.
-                      </p>
-                    </div>
-                    <motion.div
-                      animate={{ y: [0, 8, 0] }}
-                      transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                      className="text-[#A855F7]/30"
-                    >
-                      <HiChevronRight className="-rotate-90 text-4xl" />
-                    </motion.div>
-                  </div>
+                  <ProgressAnalyticsPanel
+                    analytics={analytics}
+                    onPracticeTrack={(track) => navigate(`/interview/${encodeURIComponent(track)}`)}
+                  />
                 )}
               </AnimatePresence>
             </div>

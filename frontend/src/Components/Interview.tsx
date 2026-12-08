@@ -16,6 +16,7 @@ import { BsMicFill, BsMicMuteFill } from "react-icons/bs";
 import Webcam from "react-webcam";
 import { CodingRoundPanel } from "./CodingRoundPanel";
 import { CodingReviewObj, CodingSubmissionPayload } from "../api/coding";
+import { downloadInterviewPdf } from "../api/analytics";
 
 // --- SUB-COMPONENTS ---
 
@@ -110,6 +111,7 @@ type FinalReportObj = {
   weak_areas: string[]; 
   improvement_plan: string[]; 
   personalized_tips: string[];
+  interview_id?: string;
   degraded?: boolean;
   degraded_reason?: string;
 };
@@ -779,12 +781,23 @@ export const Interview = () => {
                               </div>
                             )}
                             
-                            <button 
-                                className="w-full h-16 bg-purple-600 hover:bg-purple-500 text-white font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all shadow-xl shadow-purple-600/20"
-                                onClick={() => navigate('/dashboard')}
-                            >
-                                Return to Dashboard
-                            </button>
+                            <div className="flex flex-col sm:flex-row gap-4">
+                              {finalReport.interview_id && (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadInterviewPdf(finalReport.interview_id!)}
+                                  className="sm:w-1/2 h-16 bg-white/10 hover:bg-white/20 text-white font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all border border-white/15"
+                                >
+                                  Download PDF Report
+                                </button>
+                              )}
+                              <button 
+                                  className="w-full h-16 bg-purple-600 hover:bg-purple-500 text-white font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all shadow-xl shadow-purple-600/20"
+                                  onClick={() => navigate('/dashboard')}
+                              >
+                                  Return to Dashboard
+                              </button>
+                            </div>
                         </div>
                     ) : reportError ? (
                         <div className="flex flex-col items-center justify-center py-32 gap-6 text-center max-w-xl mx-auto">

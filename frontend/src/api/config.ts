@@ -14,6 +14,7 @@ export const API_ENDPOINTS = {
     interview: `${API_BASE_URL}/api/interview`,
     resume: `${API_BASE_URL}/api/resume`,
     coding: `${API_BASE_URL}/api/coding`,
+    analytics: `${API_BASE_URL}/api/analytics`,
     users: `${API_BASE_URL}/users`,
     bot: `${API_BASE_URL}/bot`
 };
