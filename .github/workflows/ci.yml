@@ -27,7 +27,7 @@ jobs:
 
       - name: Run Maven tests and package JAR
         working-directory: springboot-backend
-        run: ./mvnw -B test package
+        run: chmod +x mvnw && ./mvnw -B test package
 
   frontend-tests-and-build:
     name: Frontend Tests & CI Build (Node 20)
