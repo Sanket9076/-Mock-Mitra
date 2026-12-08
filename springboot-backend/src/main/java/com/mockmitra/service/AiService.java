@@ -35,12 +35,14 @@ public class AiService {
     private final RestClient geminiClient;
     private final RestClient nvidiaClient;
     private final CircuitBreaker geminiCircuitBreaker;
+    private final CircuitBreaker geminiFallbackCircuitBreaker;
     private final CircuitBreaker nvidiaCircuitBreaker;
     private final Retry geminiRetry;
     private final Retry nvidiaRetry;
     private final String provider;
     private final String geminiApiKey;
     private final String geminiModel;
+    private final String geminiFallbackModel;
     private final String nvidiaApiKey;
     private final String nvidiaModel;
 
@@ -51,10 +53,11 @@ public class AiService {
             RetryRegistry retryRegistry,
             @Value("${app.ai.provider:auto}") String provider,
             @Value("${app.ai.connect-timeout-ms:10000}") int connectTimeoutMs,
-            @Value("${app.ai.read-timeout-ms:30000}") int readTimeoutMs,
+            @Value("${app.ai.read-timeout-ms:60000}") int readTimeoutMs,
             @Value("${app.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String geminiBaseUrl,
             @Value("${app.ai.gemini.api-key:}") String geminiApiKey,
             @Value("${app.ai.gemini.model:gemini-2.5-flash}") String geminiModel,
+            @Value("${app.ai.gemini.fallback-model:gemini-2.5-flash-lite}") String geminiFallbackModel,
             @Value("${app.ai.nvidia.base-url:https://integrate.api.nvidia.com/v1}") String nvidiaBaseUrl,
             @Value("${app.ai.nvidia.api-key:}") String nvidiaApiKey,
             @Value("${app.ai.nvidia.model:nvidia/nemotron-3.5-lightning-30b-a3b}") String nvidiaModel) {
@@ -67,6 +70,7 @@ public class AiService {
                 provider,
                 geminiApiKey,
                 geminiModel,
+                geminiFallbackModel,
                 nvidiaApiKey,
                 nvidiaModel
         );
@@ -90,6 +94,7 @@ public class AiService {
                 provider,
                 geminiApiKey,
                 geminiModel,
+                "",
                 nvidiaApiKey,
                 nvidiaModel
         );
@@ -106,16 +111,45 @@ public class AiService {
             String geminiModel,
             String nvidiaApiKey,
             String nvidiaModel) {
+        this(
+                objectMapper,
+                geminiClient,
+                nvidiaClient,
+                circuitBreakerRegistry,
+                retryRegistry,
+                provider,
+                geminiApiKey,
+                geminiModel,
+                "",
+                nvidiaApiKey,
+                nvidiaModel
+        );
+    }
+
+    public AiService(
+            ObjectMapper objectMapper,
+            RestClient geminiClient,
+            RestClient nvidiaClient,
+            CircuitBreakerRegistry circuitBreakerRegistry,
+            RetryRegistry retryRegistry,
+            String provider,
+            String geminiApiKey,
+            String geminiModel,
+            String geminiFallbackModel,
+            String nvidiaApiKey,
+            String nvidiaModel) {
         this.objectMapper = objectMapper;
         this.geminiClient = geminiClient;
         this.nvidiaClient = nvidiaClient;
         this.geminiCircuitBreaker = circuitBreakerRegistry.circuitBreaker("geminiAi");
+        this.geminiFallbackCircuitBreaker = circuitBreakerRegistry.circuitBreaker("geminiFallbackAi");
         this.nvidiaCircuitBreaker = circuitBreakerRegistry.circuitBreaker("nvidiaAi");
         this.geminiRetry = retryRegistry.retry("geminiRetry");
         this.nvidiaRetry = retryRegistry.retry("nvidiaRetry");
         this.provider = provider != null ? provider.trim().toLowerCase(Locale.ROOT) : "auto";
         this.geminiApiKey = geminiApiKey != null ? geminiApiKey.trim() : "";
-        this.geminiModel = geminiModel;
+        this.geminiModel = geminiModel != null ? geminiModel.trim() : "";
+        this.geminiFallbackModel = geminiFallbackModel != null ? geminiFallbackModel.trim() : "";
         this.nvidiaApiKey = nvidiaApiKey != null ? nvidiaApiKey.trim() : "";
         this.nvidiaModel = nvidiaModel;
     }
@@ -164,11 +198,16 @@ public class AiService {
 
     public List<String> resolveFallbackChain() {
         List<String> chain = new ArrayList<>();
+        boolean hasGeminiFallback = !geminiApiKey.isEmpty()
+                && !geminiFallbackModel.isEmpty()
+                && !geminiFallbackModel.equalsIgnoreCase(geminiModel);
         if ("nvidia".equals(provider)) {
             if (!nvidiaApiKey.isEmpty()) chain.add("nvidia");
             if (!geminiApiKey.isEmpty()) chain.add("gemini");
+            if (hasGeminiFallback) chain.add("gemini-fallback");
         } else {
             if (!geminiApiKey.isEmpty()) chain.add("gemini");
+            if (hasGeminiFallback) chain.add("gemini-fallback");
             if (!nvidiaApiKey.isEmpty()) chain.add("nvidia");
         }
         return chain;
@@ -207,9 +246,16 @@ public class AiService {
         if ("gemini".equals(target)) {
             Supplier<String> retrySupplier = Retry.decorateSupplier(
                     geminiRetry,
-                    () -> invokeGemini(prompt, jsonMode, responseSchema)
+                    () -> invokeGemini(geminiModel, prompt, jsonMode, responseSchema)
             );
             return CircuitBreaker.decorateSupplier(geminiCircuitBreaker, retrySupplier).get();
+        }
+        if ("gemini-fallback".equals(target)) {
+            Supplier<String> retrySupplier = Retry.decorateSupplier(
+                    geminiRetry,
+                    () -> invokeGemini(geminiFallbackModel, prompt, jsonMode, responseSchema)
+            );
+            return CircuitBreaker.decorateSupplier(geminiFallbackCircuitBreaker, retrySupplier).get();
         }
         Supplier<String> retrySupplier = Retry.decorateSupplier(
                 nvidiaRetry,
@@ -219,7 +265,7 @@ public class AiService {
     }
 
     @SuppressWarnings("unchecked")
-    private String invokeGemini(String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
+    private String invokeGemini(String targetModel, String prompt, boolean jsonMode, Map<String, Object> responseSchema) {
         if (geminiApiKey.isEmpty()) {
             throw new AiUnavailableException("GEMINI_API_KEY is not configured");
         }
@@ -242,7 +288,7 @@ public class AiService {
         );
 
         Map<String, Object> response = geminiClient.post()
-                .uri("/models/{model}:generateContent?key={key}", geminiModel, geminiApiKey)
+                .uri("/models/{model}:generateContent?key={key}", targetModel, geminiApiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()

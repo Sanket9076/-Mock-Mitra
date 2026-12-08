@@ -288,6 +288,33 @@ class AiServiceTest {
         nvidiaServer.verify();
     }
 
+    @Test
+    void fallsBackToSecondaryGeminiModelWhenPrimaryReturns503AndNoNvidiaKeyConfigured() {
+        RestClient.Builder geminiBuilder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
+        MockRestServiceServer geminiServer = MockRestServiceServer.bindTo(geminiBuilder).build();
+
+        AiService service = new AiService(
+                objectMapper,
+                geminiBuilder.build(),
+                RestClient.builder().baseUrl("http://localhost").build(),
+                CircuitBreakerRegistry.ofDefaults(),
+                fastRetryRegistry(1),
+                "auto", "gemini-key", "gemini-2.5-flash", "gemini-2.5-flash-lite", "", ""
+        );
+
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-key"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        String liteOk = """
+                {"candidates":[{"content":{"parts":[{"text":"Handled by gemini-2.5-flash-lite"}]}}]}""";
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=gemini-key"))
+                .andRespond(withSuccess(liteOk, MediaType.APPLICATION_JSON));
+
+        String result = service.callText("ping");
+        assertEquals("Handled by gemini-2.5-flash-lite", result);
+        geminiServer.verify();
+    }
+
     private RetryRegistry fastRetryRegistry(int maxAttempts) {
         return RetryRegistry.of(RetryConfig.custom()
                 .maxAttempts(maxAttempts)
