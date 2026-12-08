@@ -313,4 +313,73 @@ class InterviewApiTests {
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void registerRejectsDuplicateEmailAndLoginRejectsWrongPassword() throws Exception {
+        when(userRepository.existsByEmail("dup@example.com")).thenReturn(true);
+
+        mockMvc.perform(post("/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "DupUser",
+                                "email", "dup@example.com",
+                                "password", "password123"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("User already exists with this email"));
+
+        User stored = new User("Sanket", "sanket@example.com", passwordEncoder.encode("correctPass123"));
+        stored.setId("u-1");
+        when(userRepository.findByEmail("sanket@example.com")).thenReturn(Optional.of(stored));
+
+        mockMvc.perform(post("/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "sanket@example.com",
+                                "password", "wrongPass"
+                        ))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid Credentials"));
+    }
+
+    @Test
+    void questionGetIsPublicAndAddRequiresValidJwt() throws Exception {
+        when(questionRepository.findByTechStackIgnoreCase("java")).thenReturn(List.of());
+
+        mockMvc.perform(get("/questions/get").param("techStack", "java"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/questions/add")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "techStack", "java",
+                                "question", "What is a Virtual Thread?"
+                        ))))
+                .andExpect(status().isUnauthorized());
+
+        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        mockMvc.perform(post("/questions/add")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "techStack", "java",
+                                "question", "What is a Virtual Thread?"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.msg").value("New Question has been Added"));
+    }
+
+    @Test
+    void invalidJwtTokenIsRejectedOnProtectedInterviewEndpoints() throws Exception {
+        mockMvc.perform(post("/api/interview/generate-question")
+                        .header("Authorization", "Bearer invalid.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "techStack", "java",
+                                "section", "Technical",
+                                "difficulty", "Easy",
+                                "history", List.of()
+                        ))))
+                .andExpect(status().isUnauthorized());
+    }
 }
