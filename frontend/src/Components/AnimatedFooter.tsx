@@ -67,6 +67,10 @@ export const AnimatedFooter = () => {
               <img 
                 src={Logo} 
                 alt="Mock Mitra" 
+                width={40}
+                height={40}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain brightness-110 relative z-10" 
                 style={{ filter: 'drop-shadow(0 0 5px rgba(124, 58, 237, 0.5))' }}
               />

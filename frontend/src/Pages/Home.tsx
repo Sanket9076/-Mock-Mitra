@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { Suspense, lazy, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useInView } from "framer-motion";
 import {
@@ -7,25 +7,36 @@ import {
   HiPlay, HiBolt, HiGlobeAlt, HiCommandLine
 } from "react-icons/hi2";
 import { AnimatedFooter } from "../Components/AnimatedFooter";
-import { SplineHero } from "../Components/SplineHero";
+import { LightweightHeroFallback } from "../Components/LandingScene";
+import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 
-// Animated particle background
-const ParticleField = () => (
-  <div className="absolute inset-0 overflow-hidden pointer-events-none">
-    {[...Array(20)].map((_, i) => (
+const LandingScene = lazy(() => import("../Components/LandingScene"));
+
+// Deterministic precomputed particles to prevent layout/style churn on re-renders
+const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  left: `${((i * 37 + 11) % 94) + 3}%`,
+  top: `${((i * 53 + 7) % 90) + 5}%`,
+  duration: `${4.5 + (i % 5) * 0.9}s`,
+  delay: `${(i % 4) * 0.7}s`,
+  opacity: 0.25 + (i % 4) * 0.14,
+}));
+
+const ParticleField = React.memo(({ reducedMotion }: { reducedMotion: boolean }) => (
+  <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+    {PARTICLES.map((p, i) => (
       <div
         key={i}
         className="absolute w-1 h-1 rounded-full bg-[#A855F7]/40"
         style={{
-          left: `${Math.random() * 100}%`,
-          top: `${Math.random() * 100}%`,
-          animation: `floating ${4 + Math.random() * 6}s ease-in-out ${Math.random() * 3}s infinite`,
-          opacity: 0.3 + Math.random() * 0.5,
+          left: p.left,
+          top: p.top,
+          animation: reducedMotion ? 'none' : `floating ${p.duration} ease-in-out ${p.delay} infinite`,
+          opacity: p.opacity,
         }}
       />
     ))}
   </div>
-);
+));
 
 // Scroll-reveal wrapper
 const RevealOnScroll = ({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) => {
@@ -83,16 +94,18 @@ const features = [
 ];
 
 export const Home = () => {
+  const prefersReducedMotion = useReducedMotionPreference();
+
   return (
-    <div className="min-h-screen text-[#F8FAFC] overflow-x-hidden" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
+    <main id="main-content" className="min-h-screen text-[#F8FAFC] overflow-x-hidden" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
 
       {/* ─── HERO SECTION ────────────────────────────────────── */}
       <section className="relative min-h-screen flex items-center overflow-hidden">
         {/* Background glow orbs */}
-        <div className="absolute top-20 left-0 w-[600px] h-[600px] bg-[#7C3AED]/10 blur-[150px] rounded-full -z-10 animate-pulse" />
+        <div className={`absolute top-20 left-0 w-[600px] h-[600px] bg-[#7C3AED]/10 blur-[150px] rounded-full -z-10 ${prefersReducedMotion ? '' : 'animate-pulse'}`} />
         <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-[#1E3A8A]/15 blur-[120px] rounded-full -z-10" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[#A855F7]/5 blur-[200px] rounded-full -z-10" />
-        <ParticleField />
+        <ParticleField reducedMotion={prefersReducedMotion} />
 
         {/* Grid overlay */}
         <div
@@ -193,7 +206,9 @@ export const Home = () => {
               <div className="absolute inset-0 border border-[#7C3AED]/10 rounded-full floating-slow pointer-events-none" />
               <div className="absolute inset-8 border border-[#A855F7]/5 rounded-full floating pointer-events-none" />
 
-              <SplineHero />
+              <Suspense fallback={<LightweightHeroFallback />}>
+                <LandingScene />
+              </Suspense>
             </motion.div>
 
           </div>
@@ -288,7 +303,7 @@ export const Home = () => {
 
       {/* ─── ANIMATED FOOTER ─────────────────────────────────── */}
       <AnimatedFooter />
-    </div>
+    </main>
   );
 };
 

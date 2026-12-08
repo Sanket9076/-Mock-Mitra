@@ -23,7 +23,7 @@ export const NavBar = () => {
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -66,7 +66,10 @@ export const NavBar = () => {
             <motion.img 
               whileHover={{ scale: 1.15, rotate: 5 }}
               src={Logo} 
-              alt="Mock Mitra" 
+              alt="Mock Mitra"
+              width={36}
+              height={36}
+              decoding="async"
               className="w-full h-full object-contain brightness-125 relative z-10 transition-all" 
               style={{ filter: 'drop-shadow(0 0 8px rgba(124, 58, 237, 0.8))' }}
             />
@@ -144,7 +147,10 @@ export const NavBar = () => {
         {/* MOBILE TOGGLE */}
         <button
           id="mobile-menu-toggle"
-          className="md:hidden text-[#F8FAFC] text-2xl p-2 rounded-xl border border-[#7C3AED]/20 hover:border-[#A855F7]/40 hover:bg-[#7C3AED]/10 transition-all"
+          type="button"
+          aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={isMobileMenuOpen}
+          className="md:hidden text-[#F8FAFC] text-2xl p-2 rounded-xl border border-[#7C3AED]/20 hover:border-[#A855F7]/40 hover:bg-[#7C3AED]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] transition-all"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         >
           {isMobileMenuOpen ? <HiXMark /> : <HiBars3BottomRight />}

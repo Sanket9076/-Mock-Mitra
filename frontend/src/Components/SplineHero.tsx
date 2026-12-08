@@ -1,21 +1,21 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-export const SplineHero = () => {
+export const SplineHero = ({ reducedMotion = false }: { reducedMotion?: boolean }) => {
   return (
-    <div className="w-full h-[500px] md:h-[600px] lg:h-[700px] relative z-10 flex flex-col items-center justify-center">
+    <div className="w-full h-[420px] md:h-[520px] lg:h-[600px] relative z-10 flex flex-col items-center justify-center">
       
       {/* Dynamic Background Glow */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="w-[300px] h-[300px] md:w-[400px] md:h-[400px] bg-[#7C3AED]/20 blur-[100px] rounded-full animate-pulse" />
+        <div className={`w-[300px] h-[300px] md:w-[400px] md:h-[400px] bg-[#7C3AED]/20 blur-[100px] rounded-full ${reducedMotion ? '' : 'animate-pulse'}`} />
         <div className="absolute w-[200px] h-[200px] bg-[#A855F7]/30 blur-[80px] rounded-full" />
       </div>
 
       {/* Floating Holographic Robot */}
       <motion.div
         className="relative z-10 flex flex-col items-center"
-        animate={{ y: [-10, 10, -10] }}
-        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+        animate={reducedMotion ? { y: 0 } : { y: [-10, 10, -10] }}
+        transition={reducedMotion ? undefined : { duration: 4, repeat: Infinity, ease: 'easeInOut' }}
       >
         {/* Holographic Scanline Overlay */}
         <div className="absolute inset-x-0 bottom-[-50px] h-[100px] bg-gradient-to-t from-transparent via-[#7C3AED]/10 to-transparent blur-xl pointer-events-none" />
@@ -88,11 +88,11 @@ export const SplineHero = () => {
           {/* Floating Energy Core */}
           <motion.div 
             className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-[#7C3AED]/50 flex items-center justify-center relative"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+            animate={reducedMotion ? { rotate: 0 } : { rotate: 360 }}
+            transition={reducedMotion ? undefined : { duration: 10, repeat: Infinity, ease: "linear" }}
           >
-            <div className="absolute inset-0 rounded-full border-4 border-dashed border-[#A855F7]/60 animate-[spin_15s_linear_infinite_reverse]" />
-            <div className="absolute inset-4 rounded-full border-2 border-[#3B82F6]/40 animate-[spin_5s_linear_infinite]" />
+            <div className={`absolute inset-0 rounded-full border-4 border-dashed border-[#A855F7]/60 ${reducedMotion ? '' : 'animate-[spin_15s_linear_infinite_reverse]'}`} />
+            <div className={`absolute inset-4 rounded-full border-2 border-[#3B82F6]/40 ${reducedMotion ? '' : 'animate-[spin_5s_linear_infinite]'}`} />
             
             {/* Core Center Pulse */}
             <motion.div 

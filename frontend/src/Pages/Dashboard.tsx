@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getInterviewHistory } from '../api/interview';
 import { getUserAnalytics, downloadInterviewPdf, UserAnalyticsResponse } from '../api/analytics';
@@ -11,10 +11,6 @@ import {
   HiCheckBadge, HiChartPie, HiRocketLaunch,
   HiArrowDownTray, HiArrowLeft
 } from 'react-icons/hi2';
-
-const Spline = lazy(() => import('@splinetool/react-spline'));
-// 🌌 Galaxy/Cube scene — works beautifully as a translucent dashboard background
-const SPLINE_SCENE = "https://prod.spline.design/FfqCG0x1ZxwWi88g/scene.splinecode";
 
 // ─── Helpers ────────────────────────────────────────────────
 const getScoreColor = (score: number) => {
@@ -57,7 +53,7 @@ const StatCard = ({ icon, label, value, color }: any) => (
 );
 
 // ─── ScoreBar ────────────────────────────────────────────────
-const ScoreBar = ({ question, score, index, topic, feedback }: any) => {
+const ScoreBar = React.memo(({ question, score, index, topic, feedback }: any) => {
   const color = getScoreColor(score);
   return (
     <motion.div
@@ -124,10 +120,10 @@ const ScoreBar = ({ question, score, index, topic, feedback }: any) => {
       )}
     </motion.div>
   );
-};
+});
 
 // ─── MetricsVisualizer ───────────────────────────────────────
-const MetricsVisualizer = ({ metrics }: any) => {
+const MetricsVisualizer = React.memo(({ metrics }: any) => {
   if (!metrics) return null;
   const data = [
     { label: 'Technical Depth', val: metrics.technical_depth ?? metrics.technical ?? 0, color: '#7C3AED' },
@@ -156,7 +152,7 @@ const MetricsVisualizer = ({ metrics }: any) => {
       ))}
     </div>
   );
-};
+});
 
 // ─── Main Dashboard ──────────────────────────────────────────
 export const Dashboard = () => {
@@ -218,19 +214,17 @@ export const Dashboard = () => {
     return { avg, passed, failed, total };
   };
 
-  const stats = computeStats(selectedInterview);
+  const stats = useMemo(() => computeStats(selectedInterview), [selectedInterview]);
 
   return (
-    <div className="min-h-screen text-[#F8FAFC] pt-16 relative overflow-hidden">
+    <main id="main-content" className="min-h-screen text-[#F8FAFC] pt-16 relative overflow-hidden">
 
-      {/* ── Spline 3D Background ── */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <Suspense fallback={null}>
-          <Spline scene={SPLINE_SCENE} className="w-full h-full opacity-20" />
-        </Suspense>
-        {/* Dark overlay for readability */}
-        <div className="absolute inset-0" style={{ background: 'rgba(2, 6, 23, 0.75)' }} />
-      </div>
+      {/* Lightweight CSS gradient background (3D scenes restricted to landing page) */}
+      <div
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{ background: 'radial-gradient(circle at top right, rgba(124, 58, 237, 0.14), rgba(2, 6, 23, 0.96) 55%)' }}
+        aria-hidden="true"
+      />
 
       {/* ── Ambient Glow Orbs ── */}
       <div className="fixed top-20 right-0 w-[500px] h-[500px] bg-[#7C3AED]/8 blur-[160px] rounded-full -z-10 pointer-events-none" />
@@ -615,7 +609,7 @@ export const Dashboard = () => {
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(124, 58, 237, 0.3); border-radius: 10px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(168, 85, 247, 0.5); }
       `}</style>
-    </div>
+    </main>
   );
 };
 

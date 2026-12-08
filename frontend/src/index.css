@@ -78,6 +78,19 @@
   100% { transform: translateY(0px); }
 }
 
+/* Respect user reduced-motion accessibility preference */
+@media (prefers-reduced-motion: reduce) {
+  .floating,
+  .floating-slow,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Hide Unicorn Studio Badge */
 a[href*="unicorn.studio"] {
   display: none !important;
