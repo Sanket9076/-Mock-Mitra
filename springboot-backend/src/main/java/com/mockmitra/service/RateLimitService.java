@@ -24,7 +24,7 @@ public class RateLimitService {
     @Autowired
     public RateLimitService(
             @Value("${app.rate-limit.enabled:true}") boolean enabled,
-            @Value("${app.rate-limit.requests-per-minute:20}") int requestsPerMinute
+            @Value("${app.rate-limit.requests-per-minute:60}") int requestsPerMinute
     ) {
         this(enabled, requestsPerMinute, Clock.systemUTC());
     }
