@@ -78,7 +78,7 @@ public class InterviewService {
             return generateResumeMixedQuestion(req, section, difficulty, history);
         }
 
-        Optional<BankQuestion> bankQuestion = questionBankService.pickQuestion(techStack, history);
+        Optional<BankQuestion> bankQuestion = questionBankService.pickQuestion(techStack, difficulty, history);
         if (bankQuestion.isPresent()) {
             BankQuestion q = bankQuestion.get();
             Map<String, Object> result = new HashMap<>();
@@ -455,7 +455,7 @@ public class InterviewService {
         // Mix pattern: every 3rd question tests core track fundamentals; other slots probe the candidate's resume projects & skills
         boolean trackSlot = (history.size() % 3 == 2) || profileOpt.isEmpty();
         if (trackSlot) {
-            Optional<BankQuestion> bankQ = questionBankService.pickQuestion(focusTrack, history);
+            Optional<BankQuestion> bankQ = questionBankService.pickQuestion(focusTrack, difficulty, history);
             if (bankQ.isPresent()) {
                 BankQuestion q = bankQ.get();
                 Map<String, Object> result = new HashMap<>();

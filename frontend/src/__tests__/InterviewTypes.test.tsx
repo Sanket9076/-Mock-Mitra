@@ -41,6 +41,7 @@ describe('InterviewTypes & Resume Interview Track', () => {
     expect(screen.getByText('Backend Engineering')).toBeInTheDocument();
     expect(screen.getByText('Java Enterprise')).toBeInTheDocument();
     expect(screen.getByText('Data Analysis')).toBeInTheDocument();
+    expect(screen.getByText('All Tracks')).toBeInTheDocument();
     expect(screen.getByText('Resume Interview')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Resume Interview'));

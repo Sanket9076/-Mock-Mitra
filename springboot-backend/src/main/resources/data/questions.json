@@ -1,610 +1,87 @@
 {
   "mern": [
-    {
-      "id": 1,
-      "level": "Beg",
-      "question": "What are the four components of MERN?"
-    },
-    {
-      "id": 2,
-      "level": "Beg",
-      "question": "Explain the concept of Virtual DOM in React."
-    },
-    {
-      "id": 3,
-      "level": "Beg",
-      "question": "What is the purpose of Express middleware?"
-    },
-    {
-      "id": 4,
-      "level": "Beg",
-      "question": "How do you handle asynchronous operations in Node.js?"
-    },
-    {
-      "id": 5,
-      "level": "Beg",
-      "question": "What is the difference between state and props in React?"
-    },
-    {
-      "id": 6,
-      "level": "Int",
-      "question": "Explain how React Hooks allow using state in functional components."
-    },
-    {
-      "id": 7,
-      "level": "Int",
-      "question": "Describe the use of MongoDB aggregation pipeline."
-    },
-    {
-      "id": 8,
-      "level": "Int",
-      "question": "What is JWT (JSON Web Token) and how is it used for authentication?"
-    },
-    {
-      "id": 9,
-      "level": "Int",
-      "question": "How do you optimize React application performance?"
-    },
-    {
-      "id": 10,
-      "level": "Int",
-      "question": "Explain the role of the Package.json file in a Node project."
-    },
-    {
-      "id": 11,
-      "level": "Int",
-      "question": "What are Mongoose Schemas and Models?"
-    },
-    {
-      "id": 12,
-      "level": "Int",
-      "question": "Describe the React Context API and when to use it."
-    },
-    {
-      "id": 13,
-      "level": "Int",
-      "question": "What is the purpose of 'useCallback' and how does it prevent re-renders?"
-    },
-    {
-      "id": 14,
-      "level": "Int",
-      "question": "How does Node.js handle heavy CPU-intensive tasks?"
-    },
-    {
-      "id": 15,
-      "level": "Int",
-      "question": "Explain the difference between SQL and NoSQL databases."
-    },
-    {
-      "id": 16,
-      "level": "Expert",
-      "question": "How do React Server Components (RSC) improve performance over SSR?"
-    },
-    {
-      "id": 17,
-      "level": "Expert",
-      "question": "Describe the Node.js Event Loop phases in detail."
-    },
-    {
-      "id": 18,
-      "level": "Expert",
-      "question": "Explain the concept of 'Hydration' in React SSR."
-    },
-    {
-      "id": 19,
-      "level": "Expert",
-      "question": "How do you scale a Node.js application across multiple CPU cores?"
-    },
-    {
-      "id": 20,
-      "level": "Expert",
-      "question": "What is MongoDB Sharding and when do you implement it?"
-    },
-    {
-      "id": 21,
-      "level": "Expert",
-      "question": "Explain the 'Suspense' feature in React and how it works with data fetching."
-    },
-    {
-      "id": 22,
-      "level": "Expert",
-      "question": "Describe the internals of how V8 executes JavaScript in Node.js."
-    },
-    {
-      "id": 23,
-      "level": "Expert",
-      "question": "What are React portals and when should you use them?"
-    },
-    {
-      "id": 24,
-      "level": "Expert",
-      "question": "How do you prevent MongoDB Injection attacks in a MERN app?"
-    },
-    {
-      "id": 25,
-      "level": "Expert",
-      "question": "Explain the difference between useLayoutEffect and useEffect."
-    },
-    {
-      "id": 26,
-      "level": "Expert",
-      "question": "What is the role of Stream API in Node.js and why use it for large files?"
-    },
-    {
-      "id": 27,
-      "level": "Expert",
-      "question": "Describe how React Fiber architecture enables concurrent rendering."
-    },
-    {
-      "id": 28,
-      "level": "Expert",
-      "question": "How do you implement high-availability for a MERN application production environment?"
-    },
-    {
-      "id": 29,
-      "level": "Expert",
-      "question": "Explain the use and performance implications of 'dangerouslySetInnerHTML'."
-    },
-    {
-      "id": 30,
-      "level": "Expert",
-      "question": "What is a 'Higher-Order Component' (HOC) and how does it compare to Hooks for logic reuse?"
-    }
+    { "id": 1, "level": "Easy", "question": "What are the four components of MERN?" },
+    { "id": 2, "level": "Easy", "question": "Explain the concept of Virtual DOM in React." },
+    { "id": 3, "level": "Easy", "question": "What is the purpose of Express middleware?" },
+    { "id": 4, "level": "Easy", "question": "How do you handle asynchronous operations in Node.js?" },
+    { "id": 5, "level": "Easy", "question": "What is the difference between state and props in React?" },
+    { "id": 6, "level": "Easy", "question": "What is JSX and how does React compile it?" },
+    { "id": 7, "level": "Easy", "question": "Explain the purpose of useEffect and its dependency array in React." },
+    { "id": 8, "level": "Easy", "question": "What is the difference between MongoDB collections/documents and SQL tables/rows?" },
+    { "id": 9, "level": "Easy", "question": "What is the role of package.json and package-lock.json in a Node.js project?" },
+    { "id": 10, "level": "Easy", "question": "How does REST routing work with GET, POST, PUT, and DELETE in Express?" },
+    { "id": 11, "level": "Medium", "question": "Describe the use of the MongoDB aggregation pipeline with an example." },
+    { "id": 12, "level": "Medium", "question": "What is JWT (JSON Web Token) and how is it used cleanly for stateless authentication?" },
+    { "id": 13, "level": "Medium", "question": "How do you optimize React application rendering performance and avoid unnecessary re-renders?" },
+    { "id": 14, "level": "Hard", "question": "Describe the Node.js Event Loop phases and microtask queue priority in detail." },
+    { "id": 15, "level": "Hard", "question": "How do React Server Components (RSC) and selective hydration improve SSR performance?" }
   ],
   "backend": [
-    {
-      "id": 1,
-      "level": "Beg",
-      "question": "What is the primary difference between monolithic and microservices architecture?"
-    },
-    {
-      "id": 2,
-      "level": "Beg",
-      "question": "Explain the role of a Load Balancer in a backend system."
-    },
-    {
-      "id": 3,
-      "level": "Beg",
-      "question": "What is an API Gateway and why is it used?"
-    },
-    {
-      "id": 4,
-      "level": "Beg",
-      "question": "Describe the basic structure of a RESTful API request."
-    },
-    {
-      "id": 5,
-      "level": "Beg",
-      "question": "What is the difference between horizontal and vertical scaling?"
-    },
-    {
-      "id": 6,
-      "level": "Int",
-      "question": "Explain the concept of Database Normalization and why it is important."
-    },
-    {
-      "id": 7,
-      "level": "Int",
-      "question": "What are ACID properties in a database transaction?"
-    },
-    {
-      "id": 8,
-      "level": "Int",
-      "question": "How do you implement Rate Limiting in a backend API?"
-    },
-    {
-      "id": 9,
-      "level": "Int",
-      "question": "What is CORS (Cross-Origin Resource Sharing) and how do you handle it?"
-    },
-    {
-      "id": 10,
-      "level": "Int",
-      "question": "Explain the use of 'Index' in a SQL database and its impact on performance."
-    },
-    {
-      "id": 11,
-      "level": "Int",
-      "question": "What is the difference between a session and a cookie for state management?"
-    },
-    {
-      "id": 12,
-      "level": "Int",
-      "question": "Compare gRPC and REST for inter-service communication."
-    },
-    {
-      "id": 13,
-      "level": "Int",
-      "question": "What is a Message Queue and name some popular implementations?"
-    },
-    {
-      "id": 14,
-      "level": "Int",
-      "question": "Explain the 'Service Discovery' pattern in a microservices environment."
-    },
-    {
-      "id": 15,
-      "level": "Int",
-      "question": "What are the common strategies for Database Partitioning?"
-    },
-    {
-      "id": 16,
-      "level": "Expert",
-      "question": "Describe the 'Saga Pattern' for managing distributed transactions."
-    },
-    {
-      "id": 17,
-      "level": "Expert",
-      "question": "Explain the CAP theorem and its implications on system design."
-    },
-    {
-      "id": 18,
-      "level": "Expert",
-      "question": "How do you handle 'Hot Keys' in a localized caching system like Redis?"
-    },
-    {
-      "id": 19,
-      "level": "Expert",
-      "question": "Explain 'Eventual Consistency' and how it differs from 'Strong Consistency'."
-    },
-    {
-      "id": 20,
-      "level": "Expert",
-      "question": "Describe the architecture and use cases for CQRS (Command Query Responsibility Segregation)."
-    },
-    {
-      "id": 21,
-      "level": "Expert",
-      "question": "What is the purpose of 'Idempotency' in API design and how do you implement it?"
-    },
-    {
-      "id": 22,
-      "level": "Expert",
-      "question": "Explain the concept of 'Zero Downtime Deployment' and techniques to achieve it."
-    },
-    {
-      "id": 23,
-      "level": "Expert",
-      "question": "Describe the 'Circuit Breaker' pattern and its benefits in microservices."
-    },
-    {
-      "id": 24,
-      "level": "Expert",
-      "question": "How do you optimize a database for write-heavy vs. read-heavy workloads?"
-    },
-    {
-      "id": 25,
-      "level": "Expert",
-      "question": "Explain the 'Outbox Pattern' for reliable messaging between a DB and a Message Broker."
-    },
-    {
-      "id": 26,
-      "level": "Expert",
-      "question": "What is 'Distributed Tracing' and how does it help in debugging microservices?"
-    },
-    {
-      "id": 27,
-      "level": "Expert",
-      "question": "Describe the difference between OAuth2 'Authorization Code' and 'Client Credentials' flows."
-    },
-    {
-      "id": 28,
-      "level": "Expert",
-      "question": "Explain 'Database connection pooling' and why it is necessary."
-    },
-    {
-      "id": 29,
-      "level": "Expert",
-      "question": "How do you design a system to handle 1 million concurrent WebSocket connections?"
-    },
-    {
-      "id": 30,
-      "level": "Expert",
-      "question": "Explain the concept of 'Service Mesh' (e.g., Istio) and its core features."
-    }
+    { "id": 1, "level": "Easy", "question": "What is the primary difference between monolithic and microservices architecture?" },
+    { "id": 2, "level": "Easy", "question": "Explain the role of a Load Balancer in a backend system." },
+    { "id": 3, "level": "Easy", "question": "What is an API Gateway and why is it used?" },
+    { "id": 4, "level": "Easy", "question": "Describe the basic structure of an HTTP RESTful request and status codes." },
+    { "id": 5, "level": "Easy", "question": "What is the difference between horizontal and vertical scaling?" },
+    { "id": 6, "level": "Easy", "question": "What are environment variables and why should secrets never be committed to Git?" },
+    { "id": 7, "level": "Easy", "question": "Explain what CORS (Cross-Origin Resource Sharing) is and why browsers enforce it." },
+    { "id": 8, "level": "Easy", "question": "What is a health check endpoint and how do orchestrators use it?" },
+    { "id": 9, "level": "Easy", "question": "What is the difference between synchronous blocking I/O and asynchronous non-blocking I/O?" },
+    { "id": 10, "level": "Easy", "question": "What is the purpose of caching with Redis in front of a primary database?" },
+    { "id": 11, "level": "Medium", "question": "What are ACID properties in a database transaction and why do they matter?" },
+    { "id": 12, "level": "Medium", "question": "How do you design and enforce sliding-window or token-bucket Rate Limiting in an API?" },
+    { "id": 13, "level": "Medium", "question": "Explain database indexing tradeoffs for read-heavy versus write-heavy workloads." },
+    { "id": 14, "level": "Hard", "question": "Describe the Saga Pattern for managing distributed transactions without 2-phase commit." },
+    { "id": 15, "level": "Hard", "question": "Explain the CAP theorem and how you handle hot keys and cache stampedes in Redis." }
   ],
   "java": [
-    {
-      "id": 1,
-      "level": "Beg",
-      "question": "What is the difference between JDK, JRE, and JVM?"
-    },
-    {
-      "id": 2,
-      "level": "Beg",
-      "question": "Explain the concept of 'Inheritance' in Java."
-    },
-    {
-      "id": 3,
-      "level": "Beg",
-      "question": "What is the purpose of the 'static' keyword in Java?"
-    },
-    {
-      "id": 4,
-      "level": "Beg",
-      "question": "What are the common Java Access Modifiers?"
-    },
-    {
-      "id": 5,
-      "level": "Beg",
-      "question": "Explain the difference between '==' and '.equals()' in Java."
-    },
-    {
-      "id": 6,
-      "level": "Int",
-      "question": "What is the Java Collection Framework and name some core interfaces?"
-    },
-    {
-      "id": 7,
-      "level": "Int",
-      "question": "Explain 'Auto-configuration' in Spring Boot."
-    },
-    {
-      "id": 8,
-      "level": "Int",
-      "question": "How does Hibernate handle Lazy Loading?"
-    },
-    {
-      "id": 9,
-      "level": "Int",
-      "question": "What is the purpose of '@RestController' in Spring?"
-    },
-    {
-      "id": 10,
-      "level": "Int",
-      "question": "Explain the difference between Checked and Unchecked Exceptions."
-    },
-    {
-      "id": 11,
-      "level": "Int",
-      "question": "What is Dependency Injection (DI) and how is it implemented in Spring?"
-    },
-    {
-      "id": 12,
-      "level": "Int",
-      "question": "Describe the lifecycle of a Spring Bean."
-    },
-    {
-      "id": 13,
-      "level": "Int",
-      "question": "How do you achieve thread safety in Java?"
-    },
-    {
-      "id": 14,
-      "level": "Int",
-      "question": "Explain the '@Transactional' annotation in Spring."
-    },
-    {
-      "id": 15,
-      "level": "Int",
-      "question": "What are Java Streams and why are they used?"
-    },
-    {
-      "id": 16,
-      "level": "Expert",
-      "question": "Explain the Java Memory Model (JMM) and the 'volatile' keyword."
-    },
-    {
-      "id": 17,
-      "level": "Expert",
-      "question": "Describe how the G1 Garbage Collector (G1GC) works."
-    },
-    {
-      "id": 18,
-      "level": "Expert",
-      "question": "Explain the 'N+1 Select Problem' in JPA and how to solve it."
-    },
-    {
-      "id": 19,
-      "level": "Expert",
-      "question": "What are Java Virtual Threads (Project Loom) and their advantages?"
-    },
-    {
-      "id": 20,
-      "level": "Expert",
-      "question": "How do you implement a Custom Annotation in Java and process it at runtime?"
-    },
-    {
-      "id": 21,
-      "level": "Expert",
-      "question": "Explain the internal working of ConcurrentHashMap in Java 8+."
-    },
-    {
-      "id": 22,
-      "level": "Expert",
-      "question": "What is the 'Double-Checked Locking' pattern for Singleton and why is it tricky?"
-    },
-    {
-      "id": 23,
-      "level": "Expert",
-      "question": "Describe the difference between 'CompletableFuture' and 'Future' in Java."
-    },
-    {
-      "id": 24,
-      "level": "Expert",
-      "question": "How do you tune JVM performance in a high-concurrency production environment?"
-    },
-    {
-      "id": 25,
-      "level": "Expert",
-      "question": "Explain the concept of 'Classloading' and the 'Parent Delegation Model'."
-    },
-    {
-      "id": 26,
-      "level": "Expert",
-      "question": "What is the 'Liskov Substitution Principle' (LSP) and how is it violated in Java?"
-    },
-    {
-      "id": 27,
-      "level": "Expert",
-      "question": "How does Spring Boot handle 'Context Refresh' and what event is triggered?"
-    },
-    {
-      "id": 28,
-      "level": "Expert",
-      "question": "Describe the 'Externalized Configuration' pattern in Spring Boot."
-    },
-    {
-      "id": 29,
-      "level": "Expert",
-      "question": "What is the 'Aspect-Oriented Programming' (AOP) in Spring and how are 'JoinPoints' used?"
-    },
-    {
-      "id": 30,
-      "level": "Expert",
-      "question": "Explain 'Strong', 'Soft', 'Weak', and 'Phantom' references in Java."
-    }
+    { "id": 1, "level": "Easy", "question": "What is the difference between JDK, JRE, and JVM?" },
+    { "id": 2, "level": "Easy", "question": "Explain Inheritance versus Composition in Java." },
+    { "id": 3, "level": "Easy", "question": "What is the purpose of the 'static' and 'final' keywords in Java?" },
+    { "id": 4, "level": "Easy", "question": "What are the Java Access Modifiers and their visibility scopes?" },
+    { "id": 5, "level": "Easy", "question": "Explain the difference between '==' and '.equals()' in Java." },
+    { "id": 6, "level": "Easy", "question": "What is the difference between ArrayList and LinkedList in Java?" },
+    { "id": 7, "level": "Easy", "question": "What is the difference between Checked and Unchecked Exceptions?" },
+    { "id": 8, "level": "Easy", "question": "What is Dependency Injection and how does @Autowired / constructor injection work in Spring?" },
+    { "id": 9, "level": "Easy", "question": "What is the difference between @Component, @Service, and @Repository in Spring Boot?" },
+    { "id": 10, "level": "Easy", "question": "What is the purpose of @RestController and ResponseEntity in Spring Web?" },
+    { "id": 11, "level": "Medium", "question": "Explain how Spring Boot Auto-configuration works under the hood." },
+    { "id": 12, "level": "Medium", "question": "How does HashMap work internally in Java 8+ including collision handling and treeification?" },
+    { "id": 13, "level": "Medium", "question": "Explain the equals() and hashCode() contract and what breaks when it is violated." },
+    { "id": 14, "level": "Hard", "question": "Explain the Java Memory Model (JMM), happens-before guarantees, and the 'volatile' keyword." },
+    { "id": 15, "level": "Hard", "question": "How does the N+1 select problem happen in JPA/Hibernate and how do you eliminate it?" }
   ],
   "data_analyst": [
-    {
-      "id": 1,
-      "level": "Beg",
-      "question": "What is the difference between Mean, Median, and Mode?"
-    },
-    {
-      "id": 2,
-      "level": "Beg",
-      "question": "Explain the difference between a Left Join and an Inner Join in SQL."
-    },
-    {
-      "id": 3,
-      "level": "Beg",
-      "question": "What is a 'DataFrame' in Pandas?"
-    },
-    {
-      "id": 4,
-      "level": "Beg",
-      "question": "What is the purpose of Data Normalization?"
-    },
-    {
-      "id": 5,
-      "level": "Beg",
-      "question": "How do you handle missing values in a dataset?"
-    },
-    {
-      "id": 6,
-      "level": "Int",
-      "question": "Explain the difference between Overfitting and Underfitting."
-    },
-    {
-      "id": 7,
-      "level": "Int",
-      "question": "What are SQL Window Functions and name a common use case?"
-    },
-    {
-      "id": 8,
-      "level": "Int",
-      "question": "What is a P-value in statistics?"
-    },
-    {
-      "id": 9,
-      "level": "Int",
-      "question": "Describe the difference between Correlation and Causation."
-    },
-    {
-      "id": 10,
-      "level": "Int",
-      "question": "What is the 'Central Limit Theorem' (CLT)?"
-    },
-    {
-      "id": 11,
-      "level": "Int",
-      "question": "Explain the use of 'GROUP BY' and 'HAVING' in SQL."
-    },
-    {
-      "id": 12,
-      "level": "Int",
-      "question": "How do you detect outliers in a dataset?"
-    },
-    {
-      "id": 13,
-      "level": "Int",
-      "question": "What is A/B Testing and how do you evaluate the results?"
-    },
-    {
-      "id": 14,
-      "level": "Int",
-      "question": "Explain the concept of 'Dimensionality Reduction' (e.g., PCA)."
-    },
-    {
-      "id": 15,
-      "level": "Int",
-      "question": "What is the difference between supervised and unsupervised learning?"
-    },
-    {
-      "id": 16,
-      "level": "Expert",
-      "question": "Explain the 'Bias-Variance Tradeoff' in machine learning."
-    },
-    {
-      "id": 17,
-      "level": "Expert",
-      "question": "What are SQL Common Table Expressions (CTEs) and why use them over subqueries?"
-    },
-    {
-      "id": 18,
-      "level": "Expert",
-      "question": "Describe the impact of Multi-collinearity on a Linear Regression model."
-    },
-    {
-      "id": 19,
-      "level": "Expert",
-      "question": "What is 'Simpson's Paradox' in data analysis?"
-    },
-    {
-      "id": 20,
-      "level": "Expert",
-      "question": "Explain the 'Law of Large Numbers' and its importance."
-    },
-    {
-      "id": 21,
-      "level": "Expert",
-      "question": "How do you optimize a SQL query that processes millions of rows?"
-    },
-    {
-      "id": 22,
-      "level": "Expert",
-      "question": "What is a Confusion Matrix and name the metrics derived from it?"
-    },
-    {
-      "id": 23,
-      "level": "Expert",
-      "question": "Explain 'Bayes' Theorem' and how it is applied in Naive Bayes classifiers."
-    },
-    {
-      "id": 24,
-      "level": "Expert",
-      "question": "Describe the difference between L1 (Lasso) and L2 (Ridge) Regularization."
-    },
-    {
-      "id": 25,
-      "level": "Expert",
-      "question": "What is 'Data Leakage' and how do you prevent it?"
-    },
-    {
-      "id": 26,
-      "level": "Expert",
-      "question": "Explain the concept of 'Categorical Encoding' and when to use One-Hot vs. Label Encoding."
-    },
-    {
-      "id": 27,
-      "level": "Expert",
-      "question": "What is the 'Long Tail' distribution and why is it common in e-commerce data?"
-    },
-    {
-      "id": 28,
-      "level": "Expert",
-      "question": "Describe 'Time Series Decomposition' and its components."
-    },
-    {
-      "id": 29,
-      "level": "Expert",
-      "question": "How do you calculate the 'Lift' and 'Confidence' in market basket analysis?"
-    },
-    {
-      "id": 30,
-      "level": "Expert",
-      "question": "Explain 'ANOVA' (Analysis of Variance) and when it is used."
-    }
+    { "id": 1, "level": "Easy", "question": "What is the difference between Mean, Median, and Mode, and when do outliers skew Mean?" },
+    { "id": 2, "level": "Easy", "question": "Explain the difference between INNER JOIN, LEFT JOIN, and FULL OUTER JOIN in SQL." },
+    { "id": 3, "level": "Easy", "question": "What is a DataFrame in Pandas and how do you filter rows cleanly?" },
+    { "id": 4, "level": "Easy", "question": "How do you detect and handle missing or null values in a dataset?" },
+    { "id": 5, "level": "Easy", "question": "What is the difference between WHERE and HAVING clauses in SQL?" },
+    { "id": 6, "level": "Easy", "question": "What is the difference between GROUP BY and ORDER BY in SQL?" },
+    { "id": 7, "level": "Easy", "question": "What is Data Normalization versus Standardization?" },
+    { "id": 8, "level": "Easy", "question": "How do you identify and remove duplicate records in SQL or Pandas?" },
+    { "id": 9, "level": "Easy", "question": "Which chart types work best for trends over time versus category comparisons?" },
+    { "id": 10, "level": "Easy", "question": "What is A/B testing and why is random assignment required?" },
+    { "id": 11, "level": "Medium", "question": "What are SQL Window Functions like ROW_NUMBER, RANK, and DENSE_RANK and when do you use them?" },
+    { "id": 12, "level": "Medium", "question": "Explain Correlation versus Causation and what a P-value indicates in hypothesis testing." },
+    { "id": 13, "level": "Medium", "question": "Explain Overfitting versus Underfitting and how cross-validation detects them." },
+    { "id": 14, "level": "Hard", "question": "What is the Bias-Variance Tradeoff and how does regularization (L1 vs L2) affect model complexity?" },
+    { "id": 15, "level": "Hard", "question": "How do you optimize slow analytical SQL queries with CTEs, partitioning, and composite indexes?" }
+  ],
+  "all": [
+    { "id": 1, "level": "Easy", "question": "What is the difference between state and props in React?" },
+    { "id": 2, "level": "Easy", "question": "What is the purpose of Express middleware in Node.js?" },
+    { "id": 3, "level": "Easy", "question": "Explain the role of a Load Balancer in a web backend." },
+    { "id": 4, "level": "Easy", "question": "Describe the difference between horizontal and vertical scaling." },
+    { "id": 5, "level": "Easy", "question": "What is the difference between JDK, JRE, and JVM?" },
+    { "id": 6, "level": "Easy", "question": "Explain the difference between '==' and '.equals()' in Java." },
+    { "id": 7, "level": "Easy", "question": "What is Dependency Injection in Spring Boot?" },
+    { "id": 8, "level": "Easy", "question": "Explain the difference between INNER JOIN and LEFT JOIN in SQL." },
+    { "id": 9, "level": "Easy", "question": "What is the difference between WHERE and HAVING in SQL?" },
+    { "id": 10, "level": "Easy", "question": "What is CORS and why do web browsers enforce it?" },
+    { "id": 11, "level": "Medium", "question": "How do you optimize React rendering performance without breaking state consistency?" },
+    { "id": 12, "level": "Medium", "question": "How does HashMap work internally in Java 8+ including collision handling?" },
+    { "id": 13, "level": "Medium", "question": "What are SQL Window Functions and how do they differ from GROUP BY aggregations?" },
+    { "id": 14, "level": "Hard", "question": "Explain the CAP theorem and how distributed systems balance consistency vs availability." },
+    { "id": 15, "level": "Hard", "question": "Explain the Java Memory Model and how circuit breakers + retries prevent cascading failures." }
   ]
 }

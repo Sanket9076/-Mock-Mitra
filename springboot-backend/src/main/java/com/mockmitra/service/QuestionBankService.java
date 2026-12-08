@@ -50,6 +50,10 @@ public class QuestionBankService {
     }
 
     public Optional<BankQuestion> pickQuestion(String techStack, List<String> askedQuestions) {
+        return pickQuestion(techStack, null, askedQuestions);
+    }
+
+    public Optional<BankQuestion> pickQuestion(String techStack, String difficulty, List<String> askedQuestions) {
         String category = resolveCategory(techStack);
         if (category == null) {
             return Optional.empty();
@@ -61,23 +65,62 @@ public class QuestionBankService {
         }
 
         Set<String> askedSet = askedQuestions != null ? new HashSet<>(askedQuestions) : Collections.emptySet();
-        List<BankQuestion> available = pool.stream()
+        List<BankQuestion> unasked = pool.stream()
                 .filter(q -> q.question() != null && !askedSet.contains(q.question()))
                 .toList();
 
-        if (available.isEmpty()) {
+        if (unasked.isEmpty()) {
             return Optional.empty();
         }
 
-        int index = ThreadLocalRandom.current().nextInt(available.size());
-        return Optional.of(available.get(index));
+        String targetLevel = normalizeDifficulty(difficulty);
+        List<BankQuestion> candidates = unasked;
+        if (targetLevel != null) {
+            List<BankQuestion> byLevel = unasked.stream()
+                    .filter(q -> targetLevel.equals(normalizeDifficulty(q.level())))
+                    .toList();
+            if (!byLevel.isEmpty()) {
+                candidates = byLevel;
+            }
+        }
+
+        int index = ThreadLocalRandom.current().nextInt(candidates.size());
+        return Optional.of(candidates.get(index));
+    }
+
+    public List<BankQuestion> getQuestionsForTrack(String techStack) {
+        String category = resolveCategory(techStack);
+        if (category == null) {
+            return Collections.emptyList();
+        }
+        return questionBank.getOrDefault(category, Collections.emptyList());
+    }
+
+    String normalizeDifficulty(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String lower = raw.toLowerCase(Locale.ROOT);
+        if (lower.contains("easy") || lower.contains("beg")) {
+            return "easy";
+        }
+        if (lower.contains("med") || lower.contains("int")) {
+            return "medium";
+        }
+        if (lower.contains("hard") || lower.contains("exp")) {
+            return "hard";
+        }
+        return null;
     }
 
     String resolveCategory(String techStack) {
         if (techStack == null) {
             return null;
         }
-        String normalized = techStack.toLowerCase(Locale.ROOT);
+        String normalized = techStack.toLowerCase(Locale.ROOT).trim();
+        if (normalized.equals("all") || normalized.contains("all tracks")) {
+            return "all";
+        }
         if (normalized.contains("mern")) {
             return "mern";
         }

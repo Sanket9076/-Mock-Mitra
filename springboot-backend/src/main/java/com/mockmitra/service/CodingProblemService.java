@@ -59,9 +59,9 @@ public class CodingProblemService {
 
     public List<Map<String, Object>> getProblemsForTrack(String track) {
         String normalizedTrack = normalizeTrack(track);
-        List<CodingProblem> filtered = problems.stream()
-                .filter(p -> normalizedTrack.equals(p.track()))
-                .toList();
+        List<CodingProblem> filtered = "all".equals(normalizedTrack)
+                ? problems
+                : problems.stream().filter(p -> normalizedTrack.equals(p.track())).toList();
 
         if (filtered.isEmpty()) {
             filtered = problems.stream().limit(2).toList();
@@ -104,7 +104,8 @@ public class CodingProblemService {
         if (track == null || track.isBlank()) {
             return "backend";
         }
-        String lower = track.toLowerCase(Locale.ROOT);
+        String lower = track.toLowerCase(Locale.ROOT).trim();
+        if (lower.equals("all") || lower.contains("all tracks")) return "all";
         if (lower.contains("mern")) return "mern";
         if (lower.contains("java")) return "java";
         if (lower.contains("data")) return "data_analyst";

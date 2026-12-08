@@ -9,7 +9,8 @@ import {
   HiDocumentText,
   HiTrash,
   HiArrowUpTray,
-  HiXMark
+  HiXMark,
+  HiSquares2X2
 } from "react-icons/hi2";
 import {
   uploadResume,
@@ -54,6 +55,14 @@ const ROLES = [
     icon: <HiChartBar />,
     color: 'text-green-500',
     bg: 'bg-green-500/10'
+  },
+  {
+    id: 'all',
+    title: 'All Tracks',
+    description: 'Mixed full-spectrum interview spanning MERN, Backend Engineering, Java Enterprise, and Data Analysis.',
+    icon: <HiSquares2X2 />,
+    color: 'text-amber-400',
+    bg: 'bg-amber-500/10'
   }
 ];
 
@@ -180,7 +189,7 @@ export const InterviewTypes = () => {
       <div className="relative z-10 max-w-4xl mx-auto text-center mb-16 space-y-4">
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight">Choose your <span className="text-[#A855F7]">path</span>.</h1>
         <p className="text-gray-400 text-lg md:text-xl max-w-xl mx-auto">
-          Select a domain or upload your PDF resume to begin an AI-powered interview tailored to your projects and stack.
+          Select a domain or upload your PDF resume. Each section runs <span className="text-white font-semibold">15 questions</span> (10 Easy · 3 Medium · 2 Hard).
         </p>
       </div>
 
@@ -200,7 +209,7 @@ export const InterviewTypes = () => {
                   <div className={`w-14 h-14 ${role.bg} rounded-2xl flex items-center justify-center text-3xl ${role.color} transition-transform group-hover:scale-110`}>
                     {role.icon}
                   </div>
-                  <span className="text-xs font-bold text-gray-600 uppercase tracking-widest pt-2">Available</span>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pt-2">15 Qs · 10E / 3M / 2H</span>
                 </div>
                 
                 <div className="space-y-4">
@@ -306,9 +315,10 @@ export const InterviewTypes = () => {
                 <label className="text-xs font-bold uppercase tracking-widest text-gray-400">
                   Companion Track Mix
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                   {[
                     { id: 'auto', label: 'Auto' },
+                    { id: 'all', label: 'All' },
                     { id: 'mern', label: 'MERN' },
                     { id: 'node', label: 'Backend' },
                     { id: 'java', label: 'Java' },

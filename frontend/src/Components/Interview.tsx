@@ -178,9 +178,10 @@ export const Interview = () => {
   const [codingSubmission, setCodingSubmission] = useState<CodingSubmissionPayload | null>(null);
   const isEvaluating = false;
 
-  // Score tracker: array of scores as answered
+  // Score tracker: array of scores as answered (15 questions: 10 Easy, 3 Medium, 2 Hard)
+  const TOTAL_QUESTIONS = 15;
   const [scoreHistory, setScoreHistory] = useState<number[]>([]);
-  const [globalTimeLeft, setGlobalTimeLeft] = useState<number>(1800); // 30 Minutes
+  const [globalTimeLeft, setGlobalTimeLeft] = useState<number>(900); // 15 Minutes
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   // Audio / Voice Logic (REMOVED)
@@ -278,12 +279,12 @@ export const Interview = () => {
 
   let section = "Technical";
   let difficulty = "Easy";
-  if (currentIndex >= 10 && currentIndex < 20) {
-    section = "Behavioral";
-    difficulty = "Intermediate";
-  } else if (currentIndex >= 20) {
-    section = "Situational";
-    difficulty = "Expert/Hard";
+  if (currentIndex >= 10 && currentIndex < 13) {
+    section = "Intermediate";
+    difficulty = "Medium";
+  } else if (currentIndex >= 13) {
+    section = "Deep Dive";
+    difficulty = "Hard";
   }
 
   const historyToUse = providedHistory || qnaHistory;
@@ -349,7 +350,7 @@ export const Interview = () => {
             setQnaHistory(prev => [...prev, newRecord]);
             setScoreHistory(prev => [...prev, 0]);
             resetTranscript();
-            if (currentIndex < 29) {
+            if (currentIndex < TOTAL_QUESTIONS - 1) {
                 setCurrentIndex(prev => prev + 1);
                 fetchNextQuestion([...qnaHistory, newRecord]);
                 setTimeLeft(60);
@@ -377,7 +378,7 @@ export const Interview = () => {
     setScoreHistory(prev => [...prev, 100]); // Mark as answered for progress bar
     resetTranscript();
 
-    if (currentIndex < 29) {
+    if (currentIndex < TOTAL_QUESTIONS - 1) {
         setCurrentIndex(prev => prev + 1);
         fetchNextQuestion([...qnaHistory, newRecord]);
     } else {
@@ -435,7 +436,7 @@ export const Interview = () => {
 
         {/* PROGRESS DOTS - COMPACT */}
         <div className="hidden xl:flex items-center gap-1 opacity-80">
-          {Array.from({ length: 30 }).map((_, i) => {
+          {Array.from({ length: TOTAL_QUESTIONS }).map((_, i) => {
             const answered = i < scoreHistory.length;
             const score = scoreHistory[i] ?? 0;
             const dotColor = answered
@@ -626,12 +627,12 @@ export const Interview = () => {
 
                 <button 
                     type="button"
-                    aria-label={currentIndex < 29 ? 'Submit answer and load next question' : 'Submit final answer and generate report'}
+                    aria-label={currentIndex < TOTAL_QUESTIONS - 1 ? 'Submit answer and load next question' : 'Submit final answer and generate report'}
                     className="w-full h-16 bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-all flex items-center justify-center gap-3 disabled:opacity-30 disabled:grayscale shadow-xl shadow-purple-600/20"
                     onClick={() => submitAnswer()}
                     disabled={isLoading || !transcript || isEvaluating}
                 >
-                    {isLoading ? 'Syncing...' : (currentIndex < 29 ? 'Next Protocol' : 'Finalize Session')}
+                    {isLoading ? 'Syncing...' : (currentIndex < TOTAL_QUESTIONS - 1 ? 'Next Protocol' : 'Finalize Session')}
                     <HiRocketLaunch className="text-base" aria-hidden="true" />
                 </button>
                 <p className="mt-2.5 text-[10px] text-center text-gray-400 font-medium">

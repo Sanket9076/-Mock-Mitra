@@ -70,6 +70,7 @@ class Judge0ServiceTest {
         assertFalse(service.getProblemsForTrack("node").isEmpty());
         assertFalse(service.getProblemsForTrack("java").isEmpty());
         assertFalse(service.getProblemsForTrack("data-analyst").isEmpty());
+        assertTrue(service.getProblemsForTrack("all").size() >= 8);
     }
 
     @Test
