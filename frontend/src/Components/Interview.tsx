@@ -183,6 +183,17 @@ export const Interview = () => {
   const [scoreHistory, setScoreHistory] = useState<number[]>([]);
   const [globalTimeLeft, setGlobalTimeLeft] = useState<number>(900); // 15 Minutes
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const ignoreLateSpeechUntilRef = useRef<number>(0);
+
+  const clearSpokenAnswer = async () => {
+    ignoreLateSpeechUntilRef.current = Date.now() + 500;
+    try {
+      await SpeechRecognition.abortListening();
+    } catch {
+      SpeechRecognition.stopListening();
+    }
+    resetTranscript();
+  };
 
   // Audio / Voice Logic (REMOVED)
 
@@ -265,17 +276,22 @@ export const Interview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Voice effect on question change (REMOVED)
+  // Guard against delayed Web Speech API onresult flushes after submitting/changing question
   useEffect(() => {
-    if (currentQuestion && !isLoading) {
-      // AI Voice Disabled
+    if (transcript && (isLoading || Date.now() < ignoreLateSpeechUntilRef.current)) {
+      resetTranscript();
     }
-  }, [currentQuestion, isLoading]);
+  }, [transcript, isLoading, resetTranscript]);
+
+  // Clear transcript whenever active question changes
+  useEffect(() => {
+    resetTranscript();
+  }, [currentIndex, currentQuestion, resetTranscript]);
 
   const fetchNextQuestion = async (providedHistory?: QnaRecord[]) => {
   setTimeLeft(60);
   setIsLoading(true);
-  resetTranscript();
+  await clearSpokenAnswer();
 
   let section = "Technical";
   let difficulty = "Easy";
@@ -331,6 +347,7 @@ export const Interview = () => {
     };
   }
   setCurrentQuestion(nextQ);
+  resetTranscript();
   setIsLoading(false);
 };
 
@@ -349,7 +366,7 @@ export const Interview = () => {
             };
             setQnaHistory(prev => [...prev, newRecord]);
             setScoreHistory(prev => [...prev, 0]);
-            resetTranscript();
+            await clearSpokenAnswer();
             if (currentIndex < TOTAL_QUESTIONS - 1) {
                 setCurrentIndex(prev => prev + 1);
                 fetchNextQuestion([...qnaHistory, newRecord]);
@@ -366,7 +383,7 @@ export const Interview = () => {
 
     setStatusMessage(null);
     const finalAnswer = transcript.trim();
-    SpeechRecognition.stopListening();
+    await clearSpokenAnswer();
     
     const newRecord: QnaRecord = {
         question: currentQuestion.question,
@@ -376,7 +393,6 @@ export const Interview = () => {
     
     setQnaHistory(prev => [...prev, newRecord]);
     setScoreHistory(prev => [...prev, 100]); // Mark as answered for progress bar
-    resetTranscript();
 
     if (currentIndex < TOTAL_QUESTIONS - 1) {
         setCurrentIndex(prev => prev + 1);
@@ -609,7 +625,14 @@ export const Interview = () => {
                         aria-label={listening ? 'Stop microphone recording' : 'Start microphone recording'}
                         aria-pressed={listening}
                         className={`h-14 rounded-xl flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 transition-all ${listening ? 'bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-95' : 'bg-white/5 text-gray-300 hover:text-white hover:bg-white/10'}`}
-                        onClick={() => listening ? SpeechRecognition.stopListening() : SpeechRecognition.startListening({ continuous: true, language: "en-IN" })}
+                        onClick={() => {
+                          if (listening) {
+                            SpeechRecognition.stopListening();
+                          } else {
+                            ignoreLateSpeechUntilRef.current = 0;
+                            SpeechRecognition.startListening({ continuous: true, language: "en-IN" });
+                          }
+                        }}
                     >
                         {listening ? <HiXMark size={16} aria-hidden="true" /> : <BsMicFill size={14} aria-hidden="true" />}
                         {listening ? 'Stop' : 'Start Mic'}

@@ -91,8 +91,9 @@
   }
 }
 
-/* Hide Unicorn Studio Badge */
-a[href*="unicorn.studio"] {
+/* Hide Unicorn Studio Badge if ever injected */
+a[href*="unicorn.studio"],
+a[href*="unicornstudio"] {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;

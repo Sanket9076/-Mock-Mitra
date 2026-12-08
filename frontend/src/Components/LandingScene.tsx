@@ -1,9 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { SplineHero } from './SplineHero';
 import { SplineErrorBoundary } from './SplineErrorBoundary';
 import { useReducedMotionPreference } from '../hooks/useReducedMotionPreference';
-
-const UnicornScene = lazy(() => import('unicornstudio-react'));
 
 export const LightweightHeroFallback: React.FC = () => (
   <div
@@ -25,27 +23,9 @@ export const LightweightHeroFallback: React.FC = () => (
 const LandingScene: React.FC = () => {
   const prefersReducedMotion = useReducedMotionPreference();
 
-  if (prefersReducedMotion) {
-    return <SplineHero reducedMotion={true} />;
-  }
-
   return (
     <SplineErrorBoundary fallback={<LightweightHeroFallback />}>
-      <div className="relative w-full h-full">
-        <div className="absolute inset-0 opacity-35 mix-blend-screen pointer-events-none overflow-hidden rounded-3xl">
-          <Suspense fallback={null}>
-            <UnicornScene
-              projectId="I4F5GWyDcPEafKOk7NqU"
-              width="100%"
-              height="100%"
-              scale={1}
-              dpi={1.25}
-              sdkUrl="https://cdn.jsdelivr.net/gh/hiunicornstudio/unicornstudio.js@2.1.9/dist/unicornStudio.umd.js"
-            />
-          </Suspense>
-        </div>
-        <SplineHero reducedMotion={false} />
-      </div>
+      <SplineHero reducedMotion={prefersReducedMotion} />
     </SplineErrorBoundary>
   );
 };
