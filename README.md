@@ -1,193 +1,141 @@
 # 🤖 Mock Mitra
-### Elevating Technical Interviews with AI-Driven Intelligence
+### AI Technical Interview, Coding Sandbox & Analytics Platform
+
 ![Version](https://img.shields.io/badge/version-2.0.0-A855F7?style=for-the-badge)
-![Deployment](https://img.shields.io/badge/deployment-docker-1E3A8A?style=for-the-badge&logo=docker)
-![Backend](https://img.shields.io/badge/Spring_Boot-3.4-6DB33F?style=for-the-badge&logo=springboot)
+![Backend](https://img.shields.io/badge/Spring_Boot-3.4.5-6DB33F?style=for-the-badge&logo=springboot)
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk)
+![Frontend](https://img.shields.io/badge/React-18_+_TypeScript-61DAFB?style=for-the-badge&logo=react)
+![Deployment](https://img.shields.io/badge/Render_+_Vercel-Live-0F172A?style=for-the-badge)
+
+- **Live App:** https://mock-mitra-ruddy.vercel.app
+- **GitHub Repository:** https://github.com/Sanket9076/-Mock-Mitra
 
 ![Mock Mitra Hero](docs/assets/screenshots/hero_landing.png)
 
-**Mock Mitra** is a full-stack AI technical interview platform designed to bridge the gap between static coding practice and real-world technical interviews. Built with a **React + TypeScript** frontend and a **Java 21 / Spring Boot 3** backend powered by **Google Gemini (`gemini-2.5-flash`)** (with optional NVIDIA NIM support), Mock Mitra simulates adaptive interviews, stores session history in **MongoDB**, and generates structured macro performance reports.
+**Mock Mitra** is a full-stack AI technical interview platform combining voice/text technical Q&A, resume-personalized interviews, a multi-language Monaco coding round backed by Judge0, structured rubric grading, MongoDB progress analytics, and downloadable PDF evaluation reports.
 
 ---
 
-## ✨ Key Features
+## ✨ Key Capabilities
 
-- 🧠 **AI Technical Strategist**: Powered by Google Gemini (`gemini-2.5-flash`, with optional NVIDIA NIM fallback) for contextual questioning and macro evaluation.
-- 🎯 **Domain-Specific Tracks**: Tailored tracks for MERN Stack, Backend Engineering, Java Enterprise, and Data Analysis, backed by a curated question bank plus dynamic AI follow-ups.
-- 📊 **Macro Performance Reports**: Final evaluations scored 0–100 across communication, technical depth, confidence, and overall readiness, with persistent history in the Dashboard.
-- 💬 **Intelligent Chat Assistant**: Persistent AI companion (`/bot/chat`) to guide candidates and answer technical questions.
-- 🎨 **Interactive UI**: Built with React, Tailwind CSS, Framer Motion, Spline, and UnicornStudio.
-- 🔐 **Spring Security & JWT**: Stateless JWT authentication and BCrypt password hashing protecting interview endpoints.
-- 🐳 **Docker Compose Deployment**: Containerized MongoDB, Spring Boot API, and Nginx-served React frontend.
+- **Calibrated AI Interviewer & Rubric Grading:** Fixed 5-dimension anchored rubric (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`) enforced via Google Gemini structured JSON output (`responseSchema`), single malformed-output retry, and per-question strengths/weaknesses/ideal-answer feedback.
+- **Resilient AI Pipeline:** Resilience4j exponential-backoff retries and per-provider circuit breakers with automatic fallback (`Gemini -> NVIDIA NIM -> Curated Question Bank / Degraded Report Mode`), per-user sliding-window rate limiting (`HTTP 429` + `Retry-After`), and a Render cold-start `"Waking up the server"` UX banner.
+- **Resume-Personalized Interviews:** Upload a PDF resume (`.pdf` MIME + `%PDF-` signature + 5 MB size check), extract text in memory with Apache PDFBox, parse skills/projects with AI, and interleave personalized project questions with domain track questions — with automatic post-session cleanup and explicit `DELETE /api/resume`.
+- **Sandboxed Coding Round:** Embedded **Monaco Editor** (`JavaScript`, `Python 3`, `Java`) with curated track problems, live **Judge0** sandbox test execution (per-case PASS/FAIL and runtime ms), and AI complexity + code-style review merged directly into the final interview report.
+- **Progress Analytics & PDF Reports:** Server-side **MongoDB aggregation pipelines** powering Recharts session-trend line charts, 5-axis skill radar charts, weak-topic detection, recommended next practice topics, and Apache PDFBox downloadable multi-page PDF reports (`/api/interview/{id}/report.pdf`).
+- **Performance & Accessibility:** Route-level `React.lazy` code splitting, landing-page-only lazy 3D scenes with `prefers-reduced-motion` support, responsive interview layout, ARIA live regions, and `Ctrl+Enter` keyboard submission.
 
 ---
 
-## 📺 Demo Walkthrough
+## 📺 Demo Walkthrough & Screenshots
 
 ![Mock Mitra Walkthrough](docs/assets/recordings/demo_walkthrough.webp)
 
 ---
 
-## 🏗️ Architecture & Workflow
+## 🏗️ System Architecture
 
 ```mermaid
-graph TD
-    User((User)) -->|HTTP| Frontend[React SPA + Nginx Proxy]
-    Frontend -->|/users, /api, /bot| Backend[Spring Boot 3 REST API]
-    Backend -->|AI Inference| AI[Google Gemini / NVIDIA NIM]
-    Backend -->|Persistence| DB[(MongoDB)]
+flowchart LR
+    U["Candidate Browser<br/>(React 18 + TS + Tailwind)"] -->|"Lazy Routes, Monaco, Recharts, Wakeup UI"| FE["Vercel / Nginx SPA"]
+    FE -->|"HTTPS / REST + Bearer JWT"| SEC["Spring Security + RateLimitInterceptor<br/>(Stateless JWT + Sliding Window 429)"]
+
+    SEC --> INT["InterviewService & CodingController"]
+    SEC --> RES["ResumeController & ResumeService<br/>(PDFBox In-Memory + TTL Store)"]
+    SEC --> ANA["AnalyticsController & AnalyticsService<br/>(MongoTemplate Pipelines + PDFBox Reports)"]
+
+    INT -->|"Resilience4j Retry + CircuitBreaker"| AI1["Primary: Google Gemini<br/>(gemini-2.5-flash + responseSchema)"]
+    AI1 -.->|"Circuit Open / Failure Fallback"| AI2["Secondary: NVIDIA NIM<br/>(OpenAI-Compatible Chat API)"]
+    AI2 -.->|"All AI Down Fallback"| BANK["Curated Question Bank<br/>& Degraded Report Mode"]
+
+    INT -->|"Code Execution (JS / Python / Java)"| J0["Judge0 Sandbox API"]
+    INT --> DB[("MongoDB<br/>users, interviews, questions")]
+    ANA --> DB
 ```
 
-### The Interview Flow
-1. **Authentication**: Users register/login via Spring Security (`/users/register`, `/users/login`) and receive a signed JWT.
-2. **Contextual Questioning**: `/api/interview/generate-question` serves track-specific questions without repetition and uses NVIDIA NIM once the track bank is exhausted.
-3. **Speech-to-Text Capture**: Candidates answer via live microphone transcription and webcam preview.
-4. **Macro Evaluation & History**: `/api/interview/submit-and-analyze` evaluates the full Q&A transcript, saves the report to MongoDB, and powers `/api/interview/history/{username}`.
+---
+
+## 🧠 Key Design Decisions
+
+### 1. Fixed Scoring Rubric & Structured JSON Output
+- **Decision:** Replaced open-ended evaluation prompts with a 5-band anchored rubric (`0–20`, `21–40`, `41–60`, `61–80`, `81–100`) defined in `EvaluationRubric.java`, enforced via Gemini's native `responseMimeType: "application/json"` and `responseSchema`, low temperature (`0.2`), server-side schema validation, score clamping (`0..100`), and one strict retry on malformed/invalid JSON.
+- **Why:** Unconstrained LLM prompts drift in score calibration across identical answers and occasionally emit Markdown prose around JSON. Anchored rubrics + structured schemas keep evaluations deterministic and safe for downstream charts/MongoDB storage. See [Phase 1 Scoring Consistency Benchmark](docs/PHASE1_SCORING_CONSISTENCY.md) for measured 5-run variance (`0` variance across 4/5 dimensions, `stdDev = 2.0` on communication).
+
+### 2. Multi-Layer Fallback Chain & Resilience
+- **Decision:** Wrapped `RestClient` AI calls (`connectTimeout=10s`, `readTimeout=30s`) with programmatic Resilience4j `Retry` (3 attempts, `500ms` exponential backoff on transient `5xx`/`429`/network timeouts) and `CircuitBreaker` (`slidingWindowSize=6`, `failureRateThreshold=50%`, `waitDurationInOpenState=30s`) per provider, chaining `Gemini -> NVIDIA NIM -> Curated Bank / Degraded Report`.
+- **Why:** External LLM APIs experience transient `429`/`503` spikes and latency stalls. Opening the circuit breaker avoids wasting retry budget on a downed primary provider, while curated question fallbacks and retryable degraded reports keep candidate sessions from breaking.
+
+### 3. Ephemeral Privacy-First Resume Processing
+- **Decision:** Validate uploaded PDFs strictly (`.pdf` MIME/extension, `%PDF-` magic header, `<= 5 MB`), extract text in memory with Apache PDFBox, discard raw PDF bytes immediately, cache only structured skills/projects in an auto-expiring TTL map (`RESUME_TTL_MINUTES=120`), auto-purge when a resume interview finishes, and expose `DELETE /api/resume`.
+- **Why:** Storing raw candidate PDFs indefinitely creates unnecessary PII/retention risk; keeping only short-lived structured summaries in memory balances personalization with data minimization.
+
+### 4. Standard `stdin`/`stdout` Contracts for Sandboxed Coding
+- **Decision:** Curated coding problems specify language-agnostic `stdin`/`stdout` test cases with starter scaffolds for JavaScript, Python 3, and Java executed via a configurable Judge0 endpoint (`JUDGE0_BASE_URL`, optional RapidAPI `JUDGE0_API_KEY`/`JUDGE0_API_HOST`).
+- **Why:** Evaluating untrusted candidate code inside the Spring Boot JVM container is unsafe. Delegating execution to Judge0 isolates CPU/memory limits while keeping multi-language test evaluation consistent.
 
 ---
 
-## 💻 Tech Stack
+## 🔐 Security Notes
 
-### Frontend
-| Tech | Purpose |
-| :--- | :--- |
-| **React 18 & TypeScript** | Core SPA components, routing, and state management |
-| **Tailwind CSS** | Utility-first dark glassmorphism styling |
-| **Framer Motion** | Animations and transitions |
-| **Spline & UnicornStudio** | Interactive 3D scenes and backgrounds |
-| **Nginx** | Production static hosting and reverse proxy to Spring Boot |
-
-### Backend
-| Tech | Purpose |
-| :--- | :--- |
-| **Java 21 / Spring Boot 3.4** | REST API runtime and application core |
-| **Spring Security & JJWT** | Stateless JWT authentication and BCrypt password hashing |
-| **Spring Data MongoDB** | Persistence for users, interview transcripts, reports, and questions |
-| **Google Gemini (`gemini-2.5-flash`) / NVIDIA NIM** | AI question generation, chatbot responses, and macro scoring |
+- **Authentication:** Passwords are salted and hashed with `BCryptPasswordEncoder(10)`. Authentication uses stateless HMAC-SHA256 JWTs (`JwtService`, SHA-256 key derivation from `JWT_SECRET`).
+- **Authorization & Ownership:** `/api/interview/**`, `/api/resume/**`, `/api/coding/**`, `/api/analytics/**`, and `/questions/add` require a valid JWT; `/api/interview/{id}/report.pdf` verifies session ownership (`403 Forbidden` for non-owners).
+- **Rate Limiting:** `RateLimitInterceptor` enforces per-user (authenticated username) or per-IP limits on expensive AI and sandbox endpoints (`/api/interview/generate-question`, `/api/interview/submit-and-analyze`, `/api/interview/evaluate-answer`, `/api/resume/upload`, `/api/coding/run`, `/api/coding/review`, `/bot/chat`), returning `HTTP 429` with `Retry-After`.
+- **Input & Secret Hygiene:** Uploaded files require `%PDF-` signature validation; all API keys (`GEMINI_API_KEY`, `NVIDIA_API_KEY`, `JWT_SECRET`, `MONGO_URI`, `JUDGE0_API_KEY`) are read strictly from environment variables (`.env` is gitignored; see `.env.example`).
 
 ---
 
-## 📂 Folder Structure
+## 📂 Project Structure
 
 ```text
-├── frontend                        # React + TypeScript + Tailwind SPA
-│   ├── src
-│   │   ├── api                     # Axios client, auth interceptor & endpoint config
-│   │   ├── Components              # Interview room, Chatbot, NavBar, 3D hero
-│   │   ├── Pages                   # Home, Dashboard, Login, Signup, Contact
-│   │   └── Routes                  # React Router configuration
-│   ├── nginx.conf                  # Reverse proxy for /api, /users, /bot, /questions
-│   └── Dockerfile                  # Multi-stage Node build + Nginx runtime
-├── springboot-backend              # Java 21 / Spring Boot 3 backend
-│   ├── src/main/java/com/mockmitra # Controllers, Services, Models, Security, Config
-│   ├── src/main/resources          # application.properties & data/questions.json
-│   ├── src/test/java/com/mockmitra # Unit & WebMvc security tests
+├── .github/workflows/ci.yml        # GitHub Actions: Backend, Frontend Tests/Build, Docker check
+├── frontend/                       # React 18 + TypeScript + Tailwind SPA
+│   ├── src/api/                    # http client (wakeup/error parser), interview, resume, coding, analytics
+│   ├── src/Components/             # Interview room, CodingRoundPanel (Monaco), ProgressAnalyticsPanel (Recharts), NavBar, Chatbot
+│   ├── src/Pages/                  # Home, Dashboard, Login, Signup, Contact
+│   ├── src/hooks/                  # Reduced-motion media query hook
+│   └── Dockerfile                  # Multi-stage Node build + Nginx reverse proxy
+├── springboot-backend/             # Java 21 + Spring Boot 3.4.5 API
+│   ├── src/main/java/com/mockmitra # Config, Controllers, Services (Resilience4j, PDFBox, Judge0, Analytics), Security
+│   ├── src/main/resources/data/    # Curated interview questions & coding problems JSON
+│   ├── src/test/java/com/mockmitra # JUnit 5, MockRestServiceServer & @WebMvcTest security suites
 │   └── Dockerfile                  # Multi-stage Maven build + Temurin 21 JRE runtime
-├── docs                            # Screenshots and demo recording assets
-├── docker-compose.yml              # MongoDB + Spring Boot + Frontend orchestration
-└── .env.example                    # Environment variable template
+├── docs/                           # Phase 1 consistency benchmark, screenshots & demo walkthrough
+├── scripts/                        # Scoring consistency test script
+├── docker-compose.yml              # MongoDB + Spring Boot + Nginx Frontend stack
+├── render.yaml                     # Render Docker deployment spec
+└── .env.example                    # Environment variables template
 ```
 
 ---
 
-## 🛠️ Installation & Setup
+## ⚡ Quick Start & Environment Variables
 
-### Prerequisites
-- **Docker & Docker Compose** (optional, for containerized local setup)
-- **Java 21+** (for running the Spring Boot backend locally via `./mvnw`)
-- **Node.js 18+** (only needed to run/build the React frontend locally via `npm`)
-- **MongoDB** (local instance, Docker container, or MongoDB Atlas for cloud deployment)
-- **Google Gemini API Key** (or NVIDIA NIM API Key)
-
-### Environment Configuration
-1. **Clone the repository:**
+1. Copy `.env.example` to `.env` and populate at minimum `GEMINI_API_KEY`, `JWT_SECRET`, and `MONGO_URI`.
+2. **Docker Compose (Full Stack):**
    ```bash
-   git clone https://github.com/Sanket9076/-Mock-Mitra.git
-   cd -Mock-Mitra
+   docker compose up --build
    ```
+   - App UI (Nginx): `http://localhost`
+   - Backend Health: `http://localhost:8080/api/health`
+3. **Local Development:**
+   - Backend: `cd springboot-backend && ./mvnw spring-boot:run`
+   - Frontend: `cd frontend && npm install --legacy-peer-deps && npm start`
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` in the repository root and set your credentials:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   JWT_SECRET=your_long_random_jwt_secret
-   MONGO_URI=mongodb://127.0.0.1:27017/mock_mitra
-   PORT=8080
-   ```
+### Running Tests Locally
 
----
-
-## ⚡ Running Locally
-
-### Option 1: Using Docker Compose (Recommended)
 ```bash
-docker compose up --build
-```
-- **Frontend (Nginx):** `http://localhost` (port `80`)
-- **Spring Boot Backend:** `http://localhost:8080`
-- **Health Check:** `http://localhost:8080/api/health`
+# Backend unit, security, PDF, coding sandbox & API tests
+cd springboot-backend && ./mvnw test package
 
-### Option 2: Run Services Individually
-**Start MongoDB** on `127.0.0.1:27017`, then:
-
-**Start the Spring Boot Backend:**
-```bash
-cd springboot-backend
-./mvnw spring-boot:run
-```
-*(On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`)*
-
-**Start the React Frontend:**
-```bash
-cd frontend
-npm install --legacy-peer-deps
-npm start
-```
-- Frontend dev server: `http://localhost:3000`
-- Backend API: `http://localhost:8080`
-
-### Option 3: Deploy to Render (Backend) + Vercel (Frontend)
-
-#### 1. Database (MongoDB Atlas)
-Create a free cluster on [MongoDB Atlas](https://www.mongodb.com/atlas), allow network access (`0.0.0.0/0` for Render), and copy the connection string (`mongodb+srv://...`).
-
-#### 2. Backend on Render (Spring Boot Docker)
-Use the included [render.yaml](render.yaml) Blueprint or create a **Web Service** on Render:
-- **Root Directory:** `springboot-backend`
-- **Runtime:** `Docker` (auto-detects `springboot-backend/Dockerfile`)
-- **Health Check Path:** `/api/health`
-- **Environment Variables:**
-  - `MONGO_URI` = your MongoDB Atlas connection string
-  - `GEMINI_API_KEY` = your Google Gemini API key
-  - `AI_PROVIDER` = `gemini`
-  - `GEMINI_MODEL` = `gemini-2.5-flash`
-  - `JWT_SECRET` = a long random secret string
-
-#### 3. Frontend on Vercel (React)
-Import the repository on Vercel using [frontend/vercel.json](frontend/vercel.json):
-- **Root Directory:** `frontend`
-- **Environment Variables:**
-  - `REACT_APP_API_URL` = your Render backend URL (e.g., `https://mock-mitra-backend.onrender.com`, no trailing slash)
-
----
-
-## 🧪 Running Tests
-
-**Backend (JUnit 5 + Spring Security MockMvc):**
-```bash
-cd springboot-backend
-./mvnw test
-```
-
-**Frontend production build check:**
-```bash
-cd frontend
-npm run build
+# Frontend React Testing Library & strict production build
+cd frontend && CI=true npm test -- --watchAll=false && CI=true npm run build
 ```
 
 ---
 
-## 🛡️ Authentication & Security
-- **BCrypt Hashing**: Passwords are hashed using `BCryptPasswordEncoder` (strength 10).
-- **Stateless JWT**: `/api/interview/**` and `/questions/add` require a valid `Authorization: Bearer <token>` header validated by `JwtAuthenticationFilter`.
-- **Reverse Proxy**: In Docker production, Nginx proxies `/api`, `/users`, `/bot`, and `/questions` directly to the Spring Boot container.
+## ⚠️ Limitations and Future Work
+
+- **Voice Recognition Browser Support:** Live speech-to-text uses `react-speech-recognition` (Web Speech API), which works best in Chromium-based browsers and requires microphone permissions; adding a typed-answer fallback toggle or Whisper/cloud STT option would broaden browser compatibility.
+- **Single-Instance In-Memory State:** `RateLimitService` counters and `ResumeService` ephemeral TTL profiles currently reside in JVM memory. Deploying multiple horizontally scaled backend instances will require backing both with Redis.
+- **Free-Tier Cold Starts & Public Judge0 Quotas:** Render's free tier spins down after inactivity (~30–50s wakeup handled via UI warmup/banner), and the unauthenticated public `ce.judge0.com` endpoint enforces strict rate limits unless `JUDGE0_API_KEY` or a self-hosted Judge0 instance is configured.
+- **Coding Round Problem Bank:** Currently uses 8 curated problems across the 4 tracks; future work includes AI-generated follow-up coding challenges tailored to weak topics and custom multi-file project tasks.
