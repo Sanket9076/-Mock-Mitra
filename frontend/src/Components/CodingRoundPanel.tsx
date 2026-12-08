@@ -170,16 +170,18 @@ export const CodingRoundPanel: React.FC<CodingRoundPanelProps> = ({
         </div>
 
         {/* PROBLEM TABS */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Coding problems">
           {problems.map((p, idx) => (
             <button
               key={p.id}
               type="button"
+              role="tab"
+              aria-selected={currentProblem?.id === p.id}
               onClick={() => {
                 setSelectedProblemId(p.id);
                 setErrorMsg(null);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 transition-all ${
                 currentProblem?.id === p.id
                   ? "bg-purple-600/25 border-purple-400 text-white"
                   : "bg-white/5 border-white/10 text-gray-400 hover:text-white"
@@ -302,7 +304,8 @@ export const CodingRoundPanel: React.FC<CodingRoundPanelProps> = ({
             type="button"
             onClick={handleRunCode}
             disabled={running || !currentProblem}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-black uppercase tracking-wider transition-all"
+            aria-label="Run code against Judge0 test cases"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-black uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 transition-all"
           >
             <HiPlay size={15} />
             {running ? "Running Sandbox..." : "Run Code"}

@@ -211,6 +211,31 @@ export const Interview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft]);
 
+  // Surface friendly Render cold-start hint if initial connection / report takes > 3s
+  useEffect(() => {
+    if (!isLoading) return;
+    const coldTimer = setTimeout(() => {
+      setLoadingText("Waking up the server... First request after inactivity may take up to 50 seconds.");
+    }, 3000);
+    return () => clearTimeout(coldTimer);
+  }, [isLoading]);
+
+  // Keyboard shortcuts for accessibility (Ctrl/Cmd+Enter submits answer, Escape clears banner)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && statusMessage) {
+        setStatusMessage(null);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && activeRound === 'qa' && !isLoading && !isFinalizing && transcript.trim()) {
+        e.preventDefault();
+        submitAnswer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRound, isLoading, isFinalizing, transcript, statusMessage]);
+
   // Load Initial Question (verifying resume context first for Resume Interview track)
   useEffect(() => {
     let active = true;
@@ -393,10 +418,10 @@ export const Interview = () => {
   }
 
   return (
-    <div className="h-screen text-white font-sans overflow-hidden flex flex-col pt-16" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
+    <div className="min-h-screen lg:h-screen text-white font-sans overflow-y-auto lg:overflow-hidden flex flex-col pt-16" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
       
       {/* HEADER: DUAL TIMERS & SESSION INFO */}
-      <header className="h-16 border-b border-white/5 bg-[#111] flex items-center justify-between px-8 shrink-0 z-50">
+      <header className="min-h-16 border-b border-white/5 bg-[#111] flex flex-wrap items-center justify-between gap-3 px-4 md:px-8 py-2 shrink-0 z-50">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 px-3 py-1 bg-purple-600/10 border border-purple-600/20 rounded-full">
              <div className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse"></div>
@@ -430,7 +455,9 @@ export const Interview = () => {
            <button
              type="button"
              onClick={() => setActiveRound(prev => prev === 'qa' ? 'coding' : 'qa')}
-             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+             aria-label={activeRound === 'coding' ? 'Switch back to Voice Q&A round' : 'Open Coding Round editor'}
+             aria-pressed={activeRound === 'coding'}
+             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 transition-all ${
                activeRound === 'coding'
                  ? 'bg-purple-600 text-white border-purple-400'
                  : 'bg-white/5 text-purple-300 border-purple-500/30 hover:bg-purple-600/20'
@@ -484,22 +511,22 @@ export const Interview = () => {
           }}
         />
       ) : (
-      <main className="flex-1 p-4 grid grid-cols-12 gap-4 overflow-hidden">
+      <main id="main-content" aria-label="Interview workspace" className="flex-1 p-3 md:p-4 grid grid-cols-12 gap-4 lg:overflow-hidden">
         
         {/* LEFT: INTERVIEWER & QUESTION */}
-        <div className="col-span-12 lg:col-span-7 xl:col-span-8 flex flex-col gap-4 overflow-hidden">
-            <div className="flex-1 bg-[#121212] border border-white/5 rounded-3xl p-12 flex flex-col items-center justify-center relative overflow-hidden shadow-xl">
+        <div className="col-span-12 lg:col-span-7 xl:col-span-8 flex flex-col gap-4 lg:overflow-hidden">
+            <div className="flex-1 bg-[#121212] border border-white/5 rounded-3xl p-6 sm:p-10 md:p-12 flex flex-col items-center justify-center relative overflow-hidden shadow-xl">
                 {/* AMBIENCE */}
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent"></div>
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-purple-500/20 to-transparent" aria-hidden="true"></div>
 
                 {/* QUESTION BOX - CENTERED & EXPANSIVE */}
-                <div className="w-full max-w-3xl text-center space-y-8">
+                <div className="w-full max-w-3xl text-center space-y-6 md:space-y-8" aria-live="polite">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/5 border border-white/10">
-                      <HiCpuChip className="text-purple-500 text-xs" />
+                      <HiCpuChip className="text-purple-500 text-xs" aria-hidden="true" />
                       <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 font-mono">Channel {currentIndex + 1} {'//'} Technical Phase</span>
                     </div>
                     
-                    <h2 className="text-2xl md:text-5xl font-black italic tracking-tight leading-[1.15] text-white line-clamp-6">
+                    <h2 className="text-xl sm:text-3xl md:text-5xl font-black italic tracking-tight leading-[1.15] text-white line-clamp-6">
                       <TypingText text={currentQuestion?.question || "Establishing link to AI core..."} />
                     </h2>
 
@@ -533,26 +560,26 @@ export const Interview = () => {
             </div>
             
             {/* TRANSCRIPTION FOOTER - INCREASED SCALE */}
-            <div className="h-48 shrink-0 bg-[#121212] border border-white/5 rounded-3xl p-6 flex flex-col relative overflow-hidden group">
-                <div className="absolute top-0 right-0 p-6 opacity-30 transition-opacity group-hover:opacity-100">
+            <section aria-label="Live Transcription Feed" className="h-44 sm:h-48 shrink-0 bg-[#121212] border border-white/5 rounded-3xl p-5 md:p-6 flex flex-col relative overflow-hidden group">
+                <div className="absolute top-0 right-0 p-6 opacity-30 transition-opacity group-hover:opacity-100" aria-hidden="true">
                   <SoundVisualizer active={listening} />
                 </div>
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="w-1 h-1 rounded-full bg-purple-500 animate-pulse"></span>
-                  <span className="text-[10px] font-black text-gray-600 uppercase tracking-[0.3em]">Live Transcription Feed</span>
+                <div className="flex items-center gap-3 mb-3 md:mb-4">
+                  <span className="w-1 h-1 rounded-full bg-purple-500 animate-pulse" aria-hidden="true"></span>
+                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">Live Transcription Feed</span>
                 </div>
-                <div ref={transcriptRef} className="flex-1 overflow-y-auto pr-6 custom-scrollbar">
-                    <p className={`text-xl font-bold leading-relaxed tracking-tight ${transcript ? 'text-gray-200' : 'text-gray-700 italic'}`}>
-                        {transcript || (listening ? "Node active. Initializing speech-to-text..." : "Mic standby. Please speak to initiate protocol.")}
+                <div ref={transcriptRef} aria-live="polite" className="flex-1 overflow-y-auto pr-4 md:pr-6 custom-scrollbar">
+                    <p className={`text-base sm:text-xl font-bold leading-relaxed tracking-tight ${transcript ? 'text-gray-200' : 'text-gray-500 italic'}`}>
+                        {transcript || (listening ? "Node active. Initializing speech-to-text..." : "Mic standby. Press Start Mic or speak to initiate protocol.")}
                     </p>
                 </div>
-            </div>
+            </section>
         </div>
 
         {/* RIGHT: CAMERA & CONTROLS */}
-        <div className="col-span-12 lg:col-span-5 xl:col-span-4 flex flex-col gap-4 overflow-hidden">
+        <div className="col-span-12 lg:col-span-5 xl:col-span-4 flex flex-col gap-4 lg:overflow-hidden">
             {/* WEBCAM FEED - VERTICALLY FLEXIBLE */}
-            <div className="relative flex-1 min-h-0 bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/5 group">
+            <div className="relative h-56 sm:h-64 lg:h-auto lg:flex-1 min-h-0 bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/5 group">
                 <Webcam audio={false} className="w-full h-full object-cover grayscale-[0.2]" mirrored={true} />
                 
                 {/* HUD Overlay Elements */}
@@ -574,18 +601,23 @@ export const Interview = () => {
             </div>
 
             {/* CONTROL PANEL - COMPACT GRID */}
-            <div className="bg-[#121212] border border-white/5 rounded-3xl p-6 shrink-0 shadow-xl relative overflow-hidden">
+            <div className="bg-[#121212] border border-white/5 rounded-3xl p-5 md:p-6 shrink-0 shadow-xl relative overflow-hidden">
                 <div className="grid grid-cols-2 gap-3 mb-4">
                     <button 
-                        className={`h-14 rounded-xl flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest transition-all ${listening ? 'bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-95' : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'}`}
+                        type="button"
+                        aria-label={listening ? 'Stop microphone recording' : 'Start microphone recording'}
+                        aria-pressed={listening}
+                        className={`h-14 rounded-xl flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 transition-all ${listening ? 'bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-95' : 'bg-white/5 text-gray-300 hover:text-white hover:bg-white/10'}`}
                         onClick={() => listening ? SpeechRecognition.stopListening() : SpeechRecognition.startListening({ continuous: true, language: "en-IN" })}
                     >
-                        {listening ? <HiXMark size={16} /> : <BsMicFill size={14} />}
+                        {listening ? <HiXMark size={16} aria-hidden="true" /> : <BsMicFill size={14} aria-hidden="true" />}
                         {listening ? 'Stop' : 'Start Mic'}
                     </button>
 
                     <button 
-                        className="h-14 bg-white/5 text-gray-500 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-white/10 hover:text-white transition-all active:scale-95 flex items-center justify-center gap-2"
+                        type="button"
+                        aria-label="Clear current spoken transcript"
+                        className="h-14 bg-white/5 text-gray-300 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 transition-all active:scale-95 flex items-center justify-center gap-2"
                         onClick={() => resetTranscript()}
                     >
                         Clear
@@ -593,13 +625,18 @@ export const Interview = () => {
                 </div>
 
                 <button 
-                    className="w-full h-16 bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all flex items-center justify-center gap-3 disabled:opacity-30 disabled:grayscale shadow-xl shadow-purple-600/20"
+                    type="button"
+                    aria-label={currentIndex < 29 ? 'Submit answer and load next question' : 'Submit final answer and generate report'}
+                    className="w-full h-16 bg-purple-600 hover:bg-purple-500 active:scale-[0.98] text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-all flex items-center justify-center gap-3 disabled:opacity-30 disabled:grayscale shadow-xl shadow-purple-600/20"
                     onClick={() => submitAnswer()}
                     disabled={isLoading || !transcript || isEvaluating}
                 >
                     {isLoading ? 'Syncing...' : (currentIndex < 29 ? 'Next Protocol' : 'Finalize Session')}
-                    <HiRocketLaunch className="text-base" />
+                    <HiRocketLaunch className="text-base" aria-hidden="true" />
                 </button>
+                <p className="mt-2.5 text-[10px] text-center text-gray-400 font-medium">
+                  Keyboard shortcut: <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-gray-200 font-mono">Ctrl+Enter</kbd> to submit answer
+                </p>
             </div>
         </div>
       </main>

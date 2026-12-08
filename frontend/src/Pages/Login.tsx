@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import http, { extractApiError } from '../api/http';
 import { motion } from 'framer-motion';
 import { API_ENDPOINTS } from '../api/config';
 import { HiEnvelope, HiLockClosed, HiArrowRightOnRectangle, HiShieldCheck } from "react-icons/hi2";
@@ -89,14 +89,14 @@ export const Login = () => {
     setIsLoading(true);
     setError('');
     try {
-      const res = await axios.post(`${API_ENDPOINTS.users}/login`, { email, password });
+      const res = await http.post(`${API_ENDPOINTS.users}/login`, { email, password });
       if (res.data.token) {
         localStorage.setItem('mock_mitra_token', res.data.token);
         localStorage.setItem('mock_mitra_user', res.data.username);
         window.location.href = '/dashboard';
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed. Please verify credentials.');
+      setError(extractApiError(err, 'Login failed. Please verify credentials.'));
     } finally {
       setIsLoading(false);
     }

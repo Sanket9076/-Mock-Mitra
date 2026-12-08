@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import http, { extractApiError } from '../api/http';
 import { motion } from 'framer-motion';
 import { API_ENDPOINTS } from '../api/config';
 import { HiUser, HiEnvelope, HiLockClosed, HiUserPlus, HiSparkles } from "react-icons/hi2";
@@ -68,10 +68,10 @@ export const Signup = () => {
     setIsLoading(true);
     setError('');
     try {
-      await axios.post(`${API_ENDPOINTS.users}/register`, { username, email, password });
+      await http.post(`${API_ENDPOINTS.users}/register`, { username, email, password });
       navigate('/login');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Registration failed. Please try again.');
+      setError(extractApiError(err, 'Registration failed. Please try again.'));
     } finally {
       setIsLoading(false);
     }

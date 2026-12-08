@@ -11,7 +11,6 @@ import {
   HiArrowUpTray,
   HiXMark
 } from "react-icons/hi2";
-import UnicornScene from "unicornstudio-react";
 import {
   uploadResume,
   getResumeStatus,
@@ -78,6 +77,17 @@ export const InterviewTypes = () => {
       setShowResumeModal(true);
     }
   }, [navigate, searchParams]);
+
+  useEffect(() => {
+    if (!showResumeModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowResumeModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showResumeModal]);
 
   const openResumeModal = async () => {
     setShowResumeModal(true);
@@ -155,21 +165,17 @@ export const InterviewTypes = () => {
   };
 
   return (
-    <div className="min-h-screen text-white pt-40 pb-20 px-6 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
+    <main id="main-content" className="min-h-screen text-white pt-40 pb-20 px-6 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #020617 0%, #0F172A 50%, #111827 100%)' }}>
       
-      {/* 3D Dynamic Cubes Background */}
-      <div className="absolute -inset-[10%] z-0 opacity-40 mix-blend-screen pointer-events-none overflow-hidden flex items-center justify-center">
-        <div className="w-[120%] h-[120%]">
-          <UnicornScene
-            projectId="I4F5GWyDcPEafKOk7NqU"
-            width="100%"
-            height="100%"
-            scale={1}
-            dpi={1.5}
-            sdkUrl="https://cdn.jsdelivr.net/gh/hiunicornstudio/unicornstudio.js@2.1.9/dist/unicornStudio.umd.js"
-          />
-        </div>
-      </div>
+      {/* Lightweight Ambient CSS Mesh Backdrop (3D scenes restricted to landing page) */}
+      <div
+        className="absolute inset-0 z-0 pointer-events-none opacity-60"
+        aria-hidden="true"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 20% 25%, rgba(168,85,247,0.16), transparent 45%), radial-gradient(circle at 80% 75%, rgba(59,130,246,0.12), transparent 45%), linear-gradient(rgba(124,58,237,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(124,58,237,0.06) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 100% 100%, 48px 48px, 48px 48px'
+        }}
+      />
 
       <div className="relative z-10 max-w-4xl mx-auto text-center mb-16 space-y-4">
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight">Choose your <span className="text-[#A855F7]">path</span>.</h1>
@@ -267,6 +273,9 @@ export const InterviewTypes = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resume-modal-title"
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
@@ -277,7 +286,7 @@ export const InterviewTypes = () => {
             >
               <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
                 <div>
-                  <h3 className="text-2xl font-bold text-white">Resume Interview Setup</h3>
+                  <h3 id="resume-modal-title" className="text-2xl font-bold text-white">Resume Interview Setup</h3>
                   <p className="text-xs text-gray-400 mt-1">
                     PDF resumes are parsed in memory and discarded immediately. Extracted skills/projects auto-expire and can be deleted anytime.
                   </p>
@@ -430,6 +439,6 @@ export const InterviewTypes = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </main>
   );
 };
