@@ -57,7 +57,7 @@ public class AiService {
             @Value("${app.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String geminiBaseUrl,
             @Value("${app.ai.gemini.api-key:}") String geminiApiKey,
             @Value("${app.ai.gemini.model:gemini-2.5-flash}") String geminiModel,
-            @Value("${app.ai.gemini.fallback-model:gemini-2.5-flash-lite}") String geminiFallbackModel,
+            @Value("${app.ai.gemini.fallback-model:gemini-3.5-flash-lite}") String geminiFallbackModel,
             @Value("${app.ai.nvidia.base-url:https://integrate.api.nvidia.com/v1}") String nvidiaBaseUrl,
             @Value("${app.ai.nvidia.api-key:}") String nvidiaApiKey,
             @Value("${app.ai.nvidia.model:nvidia/nemotron-3.5-lightning-30b-a3b}") String nvidiaModel) {

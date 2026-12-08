@@ -299,19 +299,19 @@ class AiServiceTest {
                 RestClient.builder().baseUrl("http://localhost").build(),
                 CircuitBreakerRegistry.ofDefaults(),
                 fastRetryRegistry(1),
-                "auto", "gemini-key", "gemini-2.5-flash", "gemini-2.5-flash-lite", "", ""
+                "auto", "gemini-key", "gemini-2.5-flash", "gemini-3.5-flash-lite", "", ""
         );
 
         geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=gemini-key"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         String liteOk = """
-                {"candidates":[{"content":{"parts":[{"text":"Handled by gemini-2.5-flash-lite"}]}}]}""";
-        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=gemini-key"))
+                {"candidates":[{"content":{"parts":[{"text":"Handled by gemini-3.5-flash-lite"}]}}]}""";
+        geminiServer.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=gemini-key"))
                 .andRespond(withSuccess(liteOk, MediaType.APPLICATION_JSON));
 
         String result = service.callText("ping");
-        assertEquals("Handled by gemini-2.5-flash-lite", result);
+        assertEquals("Handled by gemini-3.5-flash-lite", result);
         geminiServer.verify();
     }
 
