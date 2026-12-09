@@ -18,6 +18,10 @@ class JwtServiceSecurityTest {
         assertEquals("sanket@example.com", claims.getSubject());
         assertEquals("user-42", claims.get("id", String.class));
         assertEquals("Sanket", claims.get("username", String.class));
+        assertEquals("USER", claims.get("role", String.class));
+
+        String adminToken = jwtService.generateToken("admin-1", "AdminUser", "admin@example.com", "ADMIN");
+        assertEquals("ADMIN", jwtService.parseToken(adminToken).get("role", String.class));
     }
 
     @Test

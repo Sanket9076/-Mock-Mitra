@@ -19,6 +19,8 @@ public class User {
 
     private String password;
 
+    private String role = "USER";
+
     private Instant createdAt = Instant.now();
 
     public User() {}
@@ -60,6 +62,14 @@ public class User {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = (role == null || role.isBlank()) ? "USER" : role.trim();
     }
 
     public Instant getCreatedAt() {

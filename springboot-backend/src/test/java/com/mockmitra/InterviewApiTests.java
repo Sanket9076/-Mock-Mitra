@@ -24,6 +24,7 @@ import com.mockmitra.service.QuestionBankService;
 import com.mockmitra.service.RateLimitService;
 import com.mockmitra.service.ResumeService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -32,13 +33,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -129,24 +135,82 @@ class InterviewApiTests {
 
     @Test
     void interviewEndpointsRequireJwt() throws Exception {
+        mockMvc.perform(get("/api/interview/history/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").exists());
         mockMvc.perform(get("/api/interview/history/Sanket"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").exists());
     }
 
     @Test
-    void interviewHistorySerializesUnderscoreIdWithValidJwt() throws Exception {
-        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+    void interviewHistoryUsesPrincipalAndBlocksCrossUserAccessWith403() throws Exception {
+        String sanketToken = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        String attackerToken = jwtService.generateToken("u-2", "Attacker", "attacker@example.com");
         Interview interview = new Interview("Sanket", "java", 88, List.of(), Map.of("overall_score", 88));
         interview.setId("674f00000000000000000001");
 
         when(interviewRepository.findByUsernameOrderByDateDesc("Sanket")).thenReturn(List.of(interview));
 
-        mockMvc.perform(get("/api/interview/history/Sanket")
-                        .header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/interview/history/me")
+                        .header("Authorization", "Bearer " + sanketToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]._id").value("674f00000000000000000001"))
                 .andExpect(jsonPath("$[0].overallScore").value(88));
+
+        mockMvc.perform(get("/api/interview/history/Sanket")
+                        .header("Authorization", "Bearer " + sanketToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]._id").value("674f00000000000000000001"));
+
+        mockMvc.perform(get("/api/interview/history/Sanket")
+                        .header("Authorization", "Bearer " + attackerToken))
+                .andExpect(status().isForbidden());
+        verify(interviewRepository, never()).findByUsernameOrderByDateDesc("Attacker");
+    }
+
+    @Test
+    void submitAndAnalyzeAndSaveRejectSpoofedUsernameAndUsePrincipalWhenOmitted() throws Exception {
+        String attackerToken = jwtService.generateToken("u-2", "Attacker", "attacker@example.com");
+
+        mockMvc.perform(post("/api/interview/save")
+                        .header("Authorization", "Bearer " + attackerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "Sanket",
+                                "techStack", "java",
+                                "overallScore", 95,
+                                "qnaHistory", List.of()
+                        ))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/interview/submit-and-analyze")
+                        .header("Authorization", "Bearer " + attackerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", "Sanket",
+                                "techStack", "java",
+                                "qnaHistory", List.of(Map.of("question", "Q1", "answer", "A1"))
+                        ))))
+                .andExpect(status().isForbidden());
+
+        verify(interviewRepository, never()).save(any(Interview.class));
+
+        when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> inv.getArgument(0));
+        mockMvc.perform(post("/api/interview/save")
+                        .header("Authorization", "Bearer " + attackerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "techStack", "java",
+                                "overallScore", 77,
+                                "qnaHistory", List.of()
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.msg").value("Interview history saved"));
+
+        ArgumentCaptor<Interview> savedCaptor = ArgumentCaptor.forClass(Interview.class);
+        verify(interviewRepository).save(savedCaptor.capture());
+        assertEquals("Attacker", savedCaptor.getValue().getUsername());
     }
 
     @Test
@@ -287,7 +351,10 @@ class InterviewApiTests {
                 )
         );
         interview.setId("int-99");
+        Interview anonInterview = new Interview("Anonymous", "java", 50, List.of(), Map.of("overall_score", 50));
+        anonInterview.setId("int-anon");
         when(interviewRepository.findById("int-99")).thenReturn(Optional.of(interview));
+        when(interviewRepository.findById("int-anon")).thenReturn(Optional.of(anonInterview));
         when(interviewRepository.findById("missing")).thenReturn(Optional.empty());
 
         String ownerToken = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
@@ -308,6 +375,23 @@ class InterviewApiTests {
         mockMvc.perform(get("/api/interview/int-99/report.pdf")
                         .header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/interview/int-anon/report.pdf")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/interview/int-99/report.pdf"))
+                .andExpect(status().isUnauthorized());
+
+        InterviewController controller = new InterviewController(
+                new InterviewService(new QuestionBankService(objectMapper), aiService, interviewRepository, objectMapper),
+                new PdfReportService()
+        );
+        ResponseStatusException nullAuthEx = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.downloadReportPdf("int-99", null)
+        );
+        assertEquals(401, nullAuthEx.getStatusCode().value());
 
         mockMvc.perform(get("/api/interview/missing/report.pdf")
                         .header("Authorization", "Bearer " + ownerToken))
@@ -343,7 +427,7 @@ class InterviewApiTests {
     }
 
     @Test
-    void questionGetIsPublicAndAddRequiresValidJwt() throws Exception {
+    void questionGetIsPublicAndAddRequiresAdminRole() throws Exception {
         when(questionRepository.findByTechStackIgnoreCase("java")).thenReturn(List.of());
 
         mockMvc.perform(get("/questions/get").param("techStack", "java"))
@@ -357,9 +441,19 @@ class InterviewApiTests {
                         ))))
                 .andExpect(status().isUnauthorized());
 
-        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        String userToken = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
         mockMvc.perform(post("/questions/add")
-                        .header("Authorization", "Bearer " + token)
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "techStack", "java",
+                                "question", "What is a Virtual Thread?"
+                        ))))
+                .andExpect(status().isForbidden());
+
+        String adminToken = jwtService.generateToken("admin-1", "Admin", "admin@example.com", "ADMIN");
+        mockMvc.perform(post("/questions/add")
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "techStack", "java",

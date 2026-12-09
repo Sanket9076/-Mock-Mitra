@@ -62,7 +62,7 @@ public class UserController {
                     .body(Map.of("error", "Invalid Credentials"));
         }
 
-        String token = jwtService.generateToken(user.getId(), user.getUsername(), user.getEmail());
+        String token = jwtService.generateToken(user.getId(), user.getUsername(), user.getEmail(), user.getRole());
         return ResponseEntity.ok(Map.of(
                 "msg", "Login successful",
                 "token", token,

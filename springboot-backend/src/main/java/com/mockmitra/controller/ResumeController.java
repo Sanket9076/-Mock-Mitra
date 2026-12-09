@@ -1,5 +1,6 @@
 package com.mockmitra.controller;
 
+import com.mockmitra.security.SecurityUtils;
 import com.mockmitra.service.ResumeService;
 import com.mockmitra.service.ResumeService.ResumeProfile;
 import org.springframework.http.MediaType;
@@ -56,9 +57,6 @@ public class ResumeController {
     }
 
     private String resolveUsername(Authentication authentication) {
-        if (authentication != null && authentication.isAuthenticated() && authentication.getName() != null) {
-            return authentication.getName();
-        }
-        return "Anonymous";
+        return SecurityUtils.requireAuthenticatedUsername(authentication);
     }
 }

@@ -37,12 +37,20 @@ public class JwtService {
     }
 
     public String generateToken(String userId, String username, String email) {
+        return generateToken(userId, username, email, "USER");
+    }
+
+    public String generateToken(String userId, String username, String email, String role) {
+        String normalizedRole = (role == null || role.isBlank())
+                ? "USER"
+                : role.trim().replaceFirst("^ROLE_", "").toUpperCase(java.util.Locale.ROOT);
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(email)
                 .claim("id", userId)
                 .claim("username", username)
+                .claim("role", normalizedRole)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)

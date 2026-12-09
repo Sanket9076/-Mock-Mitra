@@ -203,7 +203,9 @@ class AnalyticsControllerApiTests {
     private AnalyticsService analyticsService;
 
     @Test
-    void analyticsEndpointRequiresJwtAndReturnsAggregatedData() throws Exception {
+    void analyticsEndpointRequiresJwtAndEnforcesPrincipalOwnership() throws Exception {
+        mockMvc.perform(get("/api/analytics/me"))
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/analytics/Sanket"))
                 .andExpect(status().isUnauthorized());
 
@@ -216,13 +218,25 @@ class AnalyticsControllerApiTests {
                 "recommended_topics", List.of(Map.of("title", "Caching", "priority", "High", "suggestedTrack", "backend"))
         ));
 
-        String token = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
-        mockMvc.perform(get("/api/analytics/Sanket")
-                        .header("Authorization", "Bearer " + token))
+        String sanketToken = jwtService.generateToken("u-1", "Sanket", "sanket@example.com");
+        String attackerToken = jwtService.generateToken("u-2", "Attacker", "attacker@example.com");
+
+        mockMvc.perform(get("/api/analytics/me")
+                        .header("Authorization", "Bearer " + sanketToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.totalSessions").value(3))
                 .andExpect(jsonPath("$.score_trends[0].score").value(75))
                 .andExpect(jsonPath("$.weak_topics[0].topic").value("Caching"))
                 .andExpect(jsonPath("$.recommended_topics[0].title").value("Caching"));
+
+        mockMvc.perform(get("/api/analytics/Sanket")
+                        .header("Authorization", "Bearer " + sanketToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.totalSessions").value(3));
+
+        mockMvc.perform(get("/api/analytics/Sanket")
+                        .header("Authorization", "Bearer " + attackerToken))
+                .andExpect(status().isForbidden());
+        verify(analyticsService, never()).getUserAnalytics("Attacker");
     }
 }

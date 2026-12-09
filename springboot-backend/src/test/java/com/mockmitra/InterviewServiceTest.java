@@ -85,7 +85,7 @@ class InterviewServiceTest {
                 null
         );
 
-        Map<String, Object> result = interviewService.submitAndAnalyze(request);
+        Map<String, Object> result = interviewService.submitAndAnalyze("Sanket", request);
 
         assertEquals(100, result.get("overall_score"));
         assertEquals(false, result.get("degraded"));
@@ -142,7 +142,7 @@ class InterviewServiceTest {
                 null
         );
 
-        Map<String, Object> result = interviewService.submitAndAnalyze(request);
+        Map<String, Object> result = interviewService.submitAndAnalyze("Sanket", request);
         assertEquals(0, result.get("overall_score"));
         assertEquals(true, result.get("degraded"));
         assertNotNull(result.get("degraded_reason"));
@@ -218,7 +218,7 @@ class InterviewServiceTest {
         when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> inv.getArgument(0));
         when(aiService.callJson(anyString(), any(), any())).thenThrow(new AiUnavailableException("down"));
 
-        svc.submitAndAnalyze(new SubmitInterviewRequest(
+        svc.submitAndAnalyze("Alice", new SubmitInterviewRequest(
                 "Alice",
                 "resume",
                 List.of(Map.of("question", "Tell me about your project", "answer", "Built API gateway.")),
@@ -286,7 +286,7 @@ class InterviewServiceTest {
                 )
         );
 
-        Map<String, Object> result = interviewService.submitAndAnalyze(request);
+        Map<String, Object> result = interviewService.submitAndAnalyze("Sanket", request);
         assertNotNull(result.get("coding_review"));
         Map<String, Object> cr = (Map<String, Object>) result.get("coding_review");
         assertEquals(100, cr.get("code_correctness"));

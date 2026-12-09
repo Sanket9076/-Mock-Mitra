@@ -91,8 +91,8 @@ public class InterviewService {
         return generateAiOrFallbackQuestion(techStack, section, difficulty, history, req.lastAnswer());
     }
 
-    public Map<String, Object> submitAndAnalyze(SubmitInterviewRequest req) {
-        String username = defaultIfBlank(req.username(), "Anonymous");
+    public Map<String, Object> submitAndAnalyze(String authenticatedUsername, SubmitInterviewRequest req) {
+        String username = requireOwnerUsername(authenticatedUsername);
         String techStack = defaultIfBlank(req.techStack(), "General");
         List<Map<String, Object>> qnaHistory = copyQnaHistory(req.qnaHistory());
 
@@ -339,11 +339,20 @@ public class InterviewService {
         return EvaluationRubric.normalizeSingleEvaluation(raw);
     }
 
-    public Interview saveInterview(SubmitInterviewRequest req) {
-        String username = defaultIfBlank(req.username(), "Anonymous");
+    public Interview saveInterview(String authenticatedUsername, SubmitInterviewRequest req) {
+        String username = requireOwnerUsername(authenticatedUsername);
         int score = req.overallScore() != null ? EvaluationRubric.clampScore(req.overallScore()) : 0;
         Interview interview = new Interview(username, req.techStack(), score, req.qnaHistory(), req.finalReport());
         return interviewRepository.save(interview);
+    }
+
+    private String requireOwnerUsername(String authenticatedUsername) {
+        if (authenticatedUsername == null
+                || authenticatedUsername.isBlank()
+                || "Anonymous".equalsIgnoreCase(authenticatedUsername.trim())) {
+            throw new IllegalArgumentException("Authenticated username is required.");
+        }
+        return authenticatedUsername.trim();
     }
 
     public List<Interview> getHistory(String username) {
