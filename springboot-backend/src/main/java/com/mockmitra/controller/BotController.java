@@ -28,6 +28,10 @@ public class BotController {
     @PostMapping(value = "/chat", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> chat(@RequestBody ChatRequest request) {
         String prompt = request.prompt() != null ? request.prompt().trim() : "";
+        if (prompt.isEmpty() || prompt.length() > 1500) {
+            return ResponseEntity.badRequest()
+                    .body("Prompt must be between 1 and 1500 characters.");
+        }
         String history = (request.history() != null && !request.history().isBlank())
                 ? request.history()
                 : "No previous history.";

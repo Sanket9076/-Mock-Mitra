@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,10 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class RateLimitServiceTest {
 
-    @Test
-    void enforcesSlidingWindowPerKeyAndResetsAfterWindow() {
-        AtomicLong nowMillis = new AtomicLong(1_700_000_000_000L);
-        Clock mutableClock = new Clock() {
+    private static Clock mutableClock(AtomicLong nowMillis) {
+        return new Clock() {
             @Override
             public ZoneId getZone() {
                 return ZoneId.of("UTC");
@@ -60,8 +59,12 @@ class RateLimitServiceTest {
                 return Instant.ofEpochMilli(nowMillis.get());
             }
         };
+    }
 
-        RateLimitService service = new RateLimitService(true, 2, mutableClock);
+    @Test
+    void enforcesSlidingWindowPerKeyEvictsExpiredEntriesAndBoundsCacheSize() {
+        AtomicLong nowMillis = new AtomicLong(1_700_000_000_000L);
+        RateLimitService service = new RateLimitService(true, 2, mutableClock(nowMillis), 2L);
 
         RateLimitDecision d1 = service.checkAndConsume("user:alice");
         assertTrue(d1.allowed());
@@ -77,10 +80,40 @@ class RateLimitServiceTest {
 
         // Separate user has an independent quota
         assertTrue(service.checkAndConsume("user:bob").allowed());
+        // Cache size is bounded to maxBuckets = 2
+        assertTrue(service.checkAndConsume("user:carol").allowed());
+        assertTrue(service.estimatedBucketCount() <= 2);
 
-        // Advance clock past 60s window
-        nowMillis.addAndGet(61_000L);
+        // Advance clock past 5-minute Caffeine idle TTL; stale entries evict cleanly
+        nowMillis.addAndGet(305_000L);
+        assertEquals(0L, service.estimatedBucketCount());
         assertTrue(service.checkAndConsume("user:alice").allowed());
+    }
+
+    @Test
+    void trustedProxyResolverIgnoresSpoofedHeadersUnlessConfigured() {
+        RateLimitService service = new RateLimitService(true, 10, Clock.systemUTC());
+        ObjectMapper mapper = new ObjectMapper();
+
+        RateLimitInterceptor zeroProxy = new RateLimitInterceptor(service, mapper, 0, 5, 30);
+        MockHttpServletRequest spoofedDirect = new MockHttpServletRequest();
+        spoofedDirect.setRemoteAddr("10.0.0.5");
+        spoofedDirect.addHeader("X-Forwarded-For", "198.51.100.77");
+        // Trusted proxy count = 0 must ignore X-Forwarded-For completely
+        assertTrue(zeroProxy.resolveClientIp(spoofedDirect).equals("10.0.0.5"));
+
+        RateLimitInterceptor singleProxy = new RateLimitInterceptor(service, mapper, 1, 5, 30);
+        MockHttpServletRequest viaOneProxy = new MockHttpServletRequest();
+        viaOneProxy.setRemoteAddr("172.16.0.1");
+        viaOneProxy.addHeader("X-Forwarded-For", "9.9.9.9, 198.51.100.10");
+        // Rightmost trusted hop (length - 1) picks real client IP, ignoring spoofed prefix 9.9.9.9
+        assertEquals("198.51.100.10", singleProxy.resolveClientIp(viaOneProxy));
+
+        RateLimitInterceptor twoProxies = new RateLimitInterceptor(service, mapper, 2, 5, 30);
+        MockHttpServletRequest viaTwoProxies = new MockHttpServletRequest();
+        viaTwoProxies.setRemoteAddr("127.0.0.1");
+        viaTwoProxies.addHeader("X-Forwarded-For", "9.9.9.9, 198.51.100.10, 172.68.1.2");
+        assertEquals("198.51.100.10", twoProxies.resolveClientIp(viaTwoProxies));
     }
 }
 
@@ -99,7 +132,10 @@ class RateLimitServiceTest {
 })
 @TestPropertySource(properties = {
         "app.rate-limit.enabled=true",
-        "app.rate-limit.requests-per-minute=2"
+        "app.rate-limit.requests-per-minute=2",
+        "app.rate-limit.bot-ip-requests-per-minute=2",
+        "app.rate-limit.bot-global-requests-per-minute=3",
+        "app.rate-limit.trusted-proxy-count=0"
 })
 class RateLimitApiTests {
 
@@ -122,7 +158,7 @@ class RateLimitApiTests {
     private UserRepository userRepository;
 
     @Test
-    void returns429WithRetryAfterWhenUserExceedsAiRateLimit() throws Exception {
+    void returns429WithRetryAfterForAuthenticatedUsersAndStrictBotIpPlusGlobalBudgets() throws Exception {
         String aliceToken = jwtService.generateToken("u-1", "Alice", "alice@example.com");
         String bobToken = jwtService.generateToken("u-2", "Bob", "bob@example.com");
 
@@ -163,22 +199,37 @@ class RateLimitApiTests {
                         .content(body))
                 .andExpect(status().isOk());
 
-        // Public chatbot endpoint also enforces rate limiting cleanly
+        // Public chatbot ignores X-Forwarded-For when trusted-proxy-count=0, enforces per-IP (2) and global (3)
         when(aiService.callText(anyString())).thenReturn("Hi");
         mockMvc.perform(post("/bot/chat")
-                        .header("X-Forwarded-For", "198.51.100.10")
+                        .with(req -> { req.setRemoteAddr("198.51.100.10"); return req; })
+                        .header("X-Forwarded-For", "1.1.1.1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("prompt", "hi"))))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/bot/chat")
-                        .header("X-Forwarded-For", "198.51.100.10")
+                        .with(req -> { req.setRemoteAddr("198.51.100.10"); return req; })
+                        .header("X-Forwarded-For", "2.2.2.2")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("prompt", "hi again"))))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/bot/chat")
-                        .header("X-Forwarded-For", "198.51.100.10")
+                        .with(req -> { req.setRemoteAddr("198.51.100.10"); return req; })
+                        .header("X-Forwarded-For", "3.3.3.3")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("prompt", "third"))))
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "third same remoteAddr"))))
+                .andExpect(status().isTooManyRequests());
+
+        // Different IP gets 1 request (3rd global), then hits global budget (3)
+        mockMvc.perform(post("/bot/chat")
+                        .with(req -> { req.setRemoteAddr("203.0.113.55"); return req; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "other user"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/bot/chat")
+                        .with(req -> { req.setRemoteAddr("203.0.113.56"); return req; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("prompt", "global cap"))))
                 .andExpect(status().isTooManyRequests());
     }
 }

@@ -25,6 +25,19 @@ class JwtServiceSecurityTest {
     }
 
     @Test
+    void rejectsDefaultOrShortJwtSecretInProduction() {
+        assertThrows(IllegalStateException.class, () ->
+                new JwtService("mock_mitra_dev_secret_key_change_in_production_32chars", 60_000L, "prod", ""));
+        assertThrows(IllegalStateException.class, () ->
+                new JwtService("change_this_to_a_long_random_secret_key", 60_000L, "dev", "prod"));
+        assertThrows(IllegalStateException.class, () ->
+                new JwtService("short-secret", 60_000L, "production", ""));
+
+        assertDoesNotThrow(() ->
+                new JwtService("0123456789abcdef0123456789abcdef_strong_prod_secret", 60_000L, "prod", "prod"));
+    }
+
+    @Test
     void rejectsTamperedOrExpiredTokens() {
         JwtService jwtService = new JwtService("test_secret_key_that_is_sufficiently_long_for_hmac", 60_000L);
         String token = jwtService.generateToken("user-42", "Sanket", "sanket@example.com");
