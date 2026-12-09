@@ -6,12 +6,24 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
+      - key: APP_ENV
+        value: prod
       - key: AI_PROVIDER
         value: auto
+      - key: AI_READ_TIMEOUT_MS
+        value: "60000"
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
       - key: GEMINI_FALLBACK_MODEL
         value: gemini-3.5-flash-lite
+      - key: NVIDIA_MODEL
+        value: nvidia/nemotron-3.5-lightning-30b-a3b
+      - key: AI_RATE_LIMIT_RPM
+        value: "60"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://mock-mitra-ruddy.vercel.app,http://localhost:3000
       - key: GEMINI_API_KEY
         sync: false
       - key: MONGO_URI

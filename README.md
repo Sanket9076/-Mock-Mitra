@@ -19,7 +19,7 @@
 ## ✨ Key Capabilities
 
 - **Calibrated AI Interviewer & Rubric Grading:** Fixed 5-dimension anchored rubric (`communication`, `technical_depth`, `correctness`, `confidence`, `overall`) enforced via Google Gemini structured JSON output (`responseSchema`), single malformed-output retry, and per-question strengths/weaknesses/ideal-answer feedback.
-- **Resilient AI Pipeline:** Resilience4j exponential-backoff retries and per-provider circuit breakers with automatic fallback (`Gemini -> NVIDIA NIM -> Curated Question Bank / Degraded Report Mode`), per-user sliding-window rate limiting (`HTTP 429` + `Retry-After`), and a Render cold-start `"Waking up the server"` UX banner.
+- **Resilient AI Pipeline:** Resilience4j exponential-backoff retries and per-provider circuit breakers with automatic fallback (`Gemini primary -> Gemini fallback -> NVIDIA NIM -> Curated Question Bank / Degraded Report Mode`), Caffeine-bounded sliding-window rate limiting (`HTTP 429` + `Retry-After`), and a Render cold-start `"Waking up the server"` UX banner.
 - **Resume-Personalized Interviews:** Upload a PDF resume (`.pdf` MIME + `%PDF-` signature + 5 MB size check), extract text in memory with Apache PDFBox, parse skills/projects with AI, and interleave personalized project questions with domain track questions — with automatic post-session cleanup and explicit `DELETE /api/resume`.
 - **Sandboxed Coding Round:** Embedded **Monaco Editor** (`JavaScript`, `Python 3`, `Java`) with curated track problems, live **Judge0** sandbox test execution (per-case PASS/FAIL and runtime ms), and AI complexity + code-style review merged directly into the final interview report.
 - **Progress Analytics & PDF Reports:** Server-side **MongoDB aggregation pipelines** powering Recharts session-trend line charts, 5-axis skill radar charts, weak-topic detection, recommended next practice topics, and Apache PDFBox downloadable multi-page PDF reports (`/api/interview/{id}/report.pdf`).
@@ -45,7 +45,8 @@ flowchart LR
     SEC --> ANA["AnalyticsController & AnalyticsService<br/>(MongoTemplate Pipelines + PDFBox Reports)"]
 
     INT -->|"Resilience4j Retry + CircuitBreaker"| AI1["Primary: Google Gemini<br/>(gemini-2.5-flash + responseSchema)"]
-    AI1 -.->|"Circuit Open / Failure Fallback"| AI2["Secondary: NVIDIA NIM<br/>(OpenAI-Compatible Chat API)"]
+    AI1 -.->|"503 / Circuit Open"| AI1B["Gemini Fallback<br/>(gemini-3.5-flash-lite)"]
+    AI1B -.->|"Fallback"| AI2["Secondary: NVIDIA NIM<br/>(nvidia/nemotron-3.5-lightning-30b-a3b)"]
     AI2 -.->|"All AI Down Fallback"| BANK["Curated Question Bank<br/>& Degraded Report Mode"]
 
     INT -->|"Code Execution (JS / Python / Java)"| J0["Judge0 Sandbox API"]
@@ -62,7 +63,7 @@ flowchart LR
 - **Why:** Unconstrained LLM prompts drift in score calibration across identical answers and occasionally emit Markdown prose around JSON. Anchored rubrics + structured schemas keep evaluations deterministic and safe for downstream charts/MongoDB storage. See [Phase 1 Scoring Consistency Benchmark](docs/PHASE1_SCORING_CONSISTENCY.md) for measured 5-run variance (`0` variance across 4/5 dimensions, `stdDev = 2.0` on communication).
 
 ### 2. Multi-Layer Fallback Chain & Resilience
-- **Decision:** Wrapped `RestClient` AI calls (`connectTimeout=10s`, `readTimeout=30s`) with programmatic Resilience4j `Retry` (3 attempts, `500ms` exponential backoff on transient `5xx`/`429`/network timeouts) and `CircuitBreaker` (`slidingWindowSize=6`, `failureRateThreshold=50%`, `waitDurationInOpenState=30s`) per provider, chaining `Gemini -> NVIDIA NIM -> Curated Bank / Degraded Report`.
+- **Decision:** Wrapped `RestClient` AI calls (`connectTimeout=10s`, `AI_CONNECT_TIMEOUT_MS=10000`, `readTimeout=60s`, `AI_READ_TIMEOUT_MS=60000`) with programmatic Resilience4j `Retry` (3 attempts, `500ms` exponential backoff on transient `5xx`/`429`/network timeouts) and `CircuitBreaker` (`slidingWindowSize=6`, `failureRateThreshold=50%`, `waitDurationInOpenState=30s`) per provider, chaining `Gemini (gemini-2.5-flash) -> Gemini Fallback (gemini-3.5-flash-lite) -> NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b) -> Curated Bank / Degraded Report`.
 - **Why:** External LLM APIs experience transient `429`/`503` spikes and latency stalls. Opening the circuit breaker avoids wasting retry budget on a downed primary provider, while curated question fallbacks and retryable degraded reports keep candidate sessions from breaking.
 
 ### 3. Ephemeral Privacy-First Resume Processing
@@ -77,9 +78,10 @@ flowchart LR
 
 ## 🔐 Security Notes
 
-- **Authentication:** Passwords are salted and hashed with `BCryptPasswordEncoder(10)`. Authentication uses stateless HMAC-SHA256 JWTs (`JwtService`, SHA-256 key derivation from `JWT_SECRET`).
-- **Authorization & Ownership:** `/api/interview/**`, `/api/resume/**`, `/api/coding/**`, `/api/analytics/**`, and `/questions/add` require a valid JWT; `/api/interview/{id}/report.pdf` verifies session ownership (`403 Forbidden` for non-owners).
-- **Rate Limiting:** `RateLimitInterceptor` enforces per-user (authenticated username) or per-IP limits on expensive AI and sandbox endpoints (`/api/interview/generate-question`, `/api/interview/submit-and-analyze`, `/api/interview/evaluate-answer`, `/api/resume/upload`, `/api/coding/run`, `/api/coding/review`, `/bot/chat`), returning `HTTP 429` with `Retry-After`.
+- **Authentication:** Passwords are salted and hashed with `BCryptPasswordEncoder(10)`. Authentication uses stateless HMAC-SHA256 JWTs (`JwtService`, SHA-256 key derivation from `JWT_SECRET`). Startup fails fast in production (`APP_ENV=prod` / `prod` profile / Render) if `JWT_SECRET` is a default placeholder or shorter than 32 characters.
+- **Authorization & Ownership:** `/api/interview/**`, `/api/resume/**`, `/api/coding/**`, and `/api/analytics/**` require a valid JWT and derive user identity strictly from the authenticated principal (`/api/interview/history/me`, `/api/analytics/me`, `403` on cross-user access or `"Anonymous"` reports); `/questions/add` requires `ADMIN`.
+- **Rate Limiting & Abuse Resistance:** `RateLimitInterceptor` uses a Caffeine-bounded cache (`RATE_LIMIT_MAX_BUCKETS=10000`, `5m` idle TTL) to enforce `AI_RATE_LIMIT_RPM=60` on authenticated AI/sandbox endpoints and strict `BOT_IP_RATE_LIMIT_RPM=5` + `BOT_GLOBAL_RATE_LIMIT_RPM=30` budgets on public `/bot/chat`. Client IP resolution uses `TRUSTED_PROXY_COUNT` (default `0`, ignoring spoofed `X-Forwarded-For` unless configured behind reverse proxies).
+- **CORS & Host Binding:** `CORS_ALLOWED_ORIGINS` restricts cross-origin requests to explicit configured origins (no wildcards). `docker-compose.yml` binds MongoDB strictly to `127.0.0.1:27017`.
 - **Input & Secret Hygiene:** Uploaded files require `%PDF-` signature validation; all API keys (`GEMINI_API_KEY`, `NVIDIA_API_KEY`, `JWT_SECRET`, `MONGO_URI`, `JUDGE0_API_KEY`) are read strictly from environment variables (`.env` is gitignored; see `.env.example`).
 
 ---
