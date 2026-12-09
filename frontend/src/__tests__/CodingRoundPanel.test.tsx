@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 import { CodingRoundPanel } from '../Components/CodingRoundPanel';
 import * as codingApi from '../api/coding';
 
-jest.mock('@monaco-editor/react', () => ({
+vi.mock('@monaco-editor/react', () => ({
   __esModule: true,
   default: ({ value, onChange, language }: any) => (
     <textarea
@@ -14,9 +15,9 @@ jest.mock('@monaco-editor/react', () => ({
   )
 }));
 
-jest.mock('../api/coding', () => ({
-  getCodingProblems: jest.fn(),
-  runCodingSubmission: jest.fn()
+vi.mock('../api/coding', () => ({
+  getCodingProblems: vi.fn(),
+  runCodingSubmission: vi.fn()
 }));
 
 describe('CodingRoundPanel Component', () => {
@@ -39,12 +40,12 @@ describe('CodingRoundPanel Component', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (codingApi.getCodingProblems as jest.Mock).mockResolvedValue([sampleProblem]);
+    vi.clearAllMocks();
+    vi.mocked(codingApi.getCodingProblems).mockResolvedValue([sampleProblem]);
   });
 
   test('loads curated problems, executes sandbox run, and renders per-case results', async () => {
-    (codingApi.runCodingSubmission as jest.Mock).mockResolvedValueOnce({
+    vi.mocked(codingApi.runCodingSubmission).mockResolvedValueOnce({
       problemId: 'mern-two-sum',
       problemTitle: 'Two Sum Indices',
       language: 'python',
@@ -58,13 +59,13 @@ describe('CodingRoundPanel Component', () => {
       ]
     });
 
-    const onCompleteAndFinish = jest.fn();
+    const onCompleteAndFinish = vi.fn();
     render(
       <CodingRoundPanel
         track="mern"
         savedSubmission={null}
-        onSaveSubmission={jest.fn()}
-        onBackToQna={jest.fn()}
+        onSaveSubmission={vi.fn()}
+        onBackToQna={vi.fn()}
         onCompleteAndFinish={onCompleteAndFinish}
       />
     );

@@ -1,9 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { vi } from 'vitest';
 import { ProgressAnalyticsPanel } from '../Components/ProgressAnalyticsPanel';
 
-jest.mock('recharts', () => {
-  const Original = jest.requireActual('recharts');
+vi.mock('recharts', async () => {
+  const Original = await vi.importActual<typeof import('recharts')>('recharts');
   return {
     ...Original,
     ResponsiveContainer: ({ children }: any) => <div data-testid="recharts-container">{children}</div>
@@ -12,7 +13,7 @@ jest.mock('recharts', () => {
 
 describe('ProgressAnalyticsPanel Component', () => {
   test('renders summary KPIs, weak topics, and triggers Practice callback on recommendation', () => {
-    const onPracticeTrack = jest.fn();
+    const onPracticeTrack = vi.fn();
     render(
       <ProgressAnalyticsPanel
         onPracticeTrack={onPracticeTrack}

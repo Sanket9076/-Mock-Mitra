@@ -7,7 +7,7 @@ import {
   HiPlay, HiBolt, HiGlobeAlt, HiCommandLine
 } from "react-icons/hi2";
 import { AnimatedFooter } from "../Components/AnimatedFooter";
-import { LightweightHeroFallback } from "../Components/LandingScene";
+import { LightweightHeroFallback } from "../Components/LightweightHeroFallback";
 import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 
 const LandingScene = lazy(() => import("../Components/LandingScene"));

@@ -1,24 +1,25 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import { InterviewTypes } from '../Components/InterviewTypes';
 import * as resumeApi from '../api/resume';
 
-jest.mock('../api/resume', () => ({
-  getCachedResumeProfile: jest.fn(() => null),
-  getResumeStatus: jest.fn(async () => ({ hasResume: false })),
-  uploadResume: jest.fn(),
-  deleteResume: jest.fn()
+vi.mock('../api/resume', () => ({
+  getCachedResumeProfile: vi.fn(() => null),
+  getResumeStatus: vi.fn(async () => ({ hasResume: false })),
+  uploadResume: vi.fn(),
+  deleteResume: vi.fn()
 }));
 
 describe('InterviewTypes & Resume Interview Track', () => {
   beforeEach(() => {
     localStorage.setItem('mock_mitra_token', 'valid-token');
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('renders core tracks plus Resume Interview and handles PDF upload and delete', async () => {
-    (resumeApi.uploadResume as jest.Mock).mockResolvedValueOnce({
+    vi.mocked(resumeApi.uploadResume).mockResolvedValueOnce({
       hasResume: true,
       fileName: 'sanket_cv.pdf',
       targetTrack: 'java',
@@ -26,7 +27,7 @@ describe('InterviewTypes & Resume Interview Track', () => {
       projects: [{ name: 'Mock Mitra', summary: 'AI mock interview platform.', tech_stack: ['React', 'Java'] }],
       experienceSummary: 'Full-stack engineer.'
     });
-    (resumeApi.deleteResume as jest.Mock).mockResolvedValueOnce({
+    vi.mocked(resumeApi.deleteResume).mockResolvedValueOnce({
       deleted: true,
       message: 'Resume data deleted.'
     });

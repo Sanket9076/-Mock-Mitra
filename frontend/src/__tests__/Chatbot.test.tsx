@@ -1,12 +1,13 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 import { Chatbot } from '../Components/Chatbot';
 import http from '../api/http';
 
-jest.mock('../api/http', () => ({
+vi.mock('../api/http', () => ({
   __esModule: true,
   default: {
-    post: jest.fn()
+    post: vi.fn()
   },
   extractApiError: (err: any, fallback: string) =>
     err?.response?.data?.error || fallback
@@ -14,13 +15,13 @@ jest.mock('../api/http', () => ({
 
 describe('Chatbot Component', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('opens assistant panel, sends prompt, and renders AI response', async () => {
-    (http.post as jest.Mock).mockResolvedValueOnce({
+    vi.mocked(http.post).mockResolvedValueOnce({
       data: 'Use a hash map to achieve O(n) lookup time.'
-    });
+    } as any);
 
     render(<Chatbot />);
 
@@ -36,7 +37,7 @@ describe('Chatbot Component', () => {
   });
 
   test('surfaces HTTP 429 rate-limit error message clearly in chat', async () => {
-    (http.post as jest.Mock).mockRejectedValueOnce({
+    vi.mocked(http.post).mockRejectedValueOnce({
       response: {
         status: 429,
         data: { error: 'Too many AI requests. Please wait 25 seconds before trying again.' }

@@ -121,7 +121,7 @@ flowchart LR
    - Backend Health: `http://localhost:8080/api/health`
 3. **Local Development:**
    - Backend: `cd springboot-backend && ./mvnw spring-boot:run`
-   - Frontend: `cd frontend && npm install --legacy-peer-deps && npm start`
+   - Frontend: `cd frontend && npm install && npm run dev` *(set `VITE_API_URL` if backend is not on `http://localhost:8080`)*
 
 ### Running Tests Locally
 
@@ -129,8 +129,8 @@ flowchart LR
 # Backend unit, security, PDF, coding sandbox & API tests
 cd springboot-backend && ./mvnw test package
 
-# Frontend React Testing Library & strict production build
-cd frontend && CI=true npm test -- --watchAll=false && CI=true npm run build
+# Frontend Vitest & Vite strict production build
+cd frontend && CI=true npm test && CI=true npm run build
 ```
 
 ---

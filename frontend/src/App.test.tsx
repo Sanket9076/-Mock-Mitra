@@ -1,14 +1,15 @@
 import React from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import { NavBar } from './Components/NavBar';
 import { ServerWakeupBanner } from './Components/ServerWakeupBanner';
 
 let mockListeners: Array<(state: any) => void> = [];
 
-jest.mock('./api/http', () => ({
+vi.mock('./api/http', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
+  default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
   subscribeServerStatus: (mockFn: any) => {
     mockListeners.push(mockFn);
     mockFn({ status: 'idle', startedAt: null });
@@ -17,7 +18,7 @@ jest.mock('./api/http', () => ({
     };
   },
   __emitStatus: (mockSnap: any) => mockListeners.forEach((mockFn) => mockFn(mockSnap)),
-  warmUpServer: jest.fn(),
+  warmUpServer: vi.fn(),
   extractApiError: (_e: any, fallback: string) => fallback
 }));
 
@@ -51,8 +52,8 @@ describe('Navigation and Cold-Start Banner', () => {
     expect(screen.getByText('Logout')).toBeInTheDocument();
   });
 
-  test('ServerWakeupBanner displays cold-start notice while waking and can be dismissed', () => {
-    const httpMod = require('./api/http');
+  test('ServerWakeupBanner displays cold-start notice while waking and can be dismissed', async () => {
+    const httpMod: any = await import('./api/http');
     render(<ServerWakeupBanner />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

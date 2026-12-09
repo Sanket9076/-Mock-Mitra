@@ -45,15 +45,15 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
-      - name: Run React Testing Library tests
+      - name: Run Vitest unit and component tests
         working-directory: frontend
         env:
           CI: "true"
-        run: npm test -- --watchAll=false
+        run: npm test
 
-      - name: Build production frontend bundle
+      - name: Build production Vite bundle
         working-directory: frontend
         env:
           CI: "true"
