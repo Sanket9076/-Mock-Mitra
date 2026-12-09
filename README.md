@@ -60,7 +60,7 @@ flowchart LR
 
 ### 1. Fixed Scoring Rubric & Structured JSON Output
 - **Decision:** Replaced open-ended evaluation prompts with a 5-band anchored rubric (`0–20`, `21–40`, `41–60`, `61–80`, `81–100`) defined in `EvaluationRubric.java`, enforced via Gemini's native `responseMimeType: "application/json"` and `responseSchema`, low temperature (`0.2`), server-side schema validation, score clamping (`0..100`), and one strict retry on malformed/invalid JSON.
-- **Why:** Unconstrained LLM prompts drift in score calibration across identical answers and occasionally emit Markdown prose around JSON. Anchored rubrics + structured schemas keep evaluations deterministic and safe for downstream charts/MongoDB storage. See [Phase 1 Scoring Consistency Benchmark](docs/PHASE1_SCORING_CONSISTENCY.md) for measured 5-run variance (`0` variance across 4/5 dimensions, `stdDev = 2.0` on communication).
+- **Why:** Unconstrained LLM prompts drift in score calibration across identical answers and occasionally emit Markdown prose around JSON. Anchored rubrics + structured schemas keep evaluations deterministic and safe for downstream charts/MongoDB storage. See [Scoring Evaluation & Consistency Benchmark](docs/SCORING_EVALUATION.md) for measured 5-run variance (`0` variance across 4/5 dimensions, `stdDev = 2.0` on communication).
 
 ### 2. Multi-Layer Fallback Chain & Resilience
 - **Decision:** Wrapped `RestClient` AI calls (`connectTimeout=10s`, `AI_CONNECT_TIMEOUT_MS=10000`, `readTimeout=60s`, `AI_READ_TIMEOUT_MS=60000`) with programmatic Resilience4j `Retry` (3 attempts, `500ms` exponential backoff on transient `5xx`/`429`/network timeouts) and `CircuitBreaker` (`slidingWindowSize=6`, `failureRateThreshold=50%`, `waitDurationInOpenState=30s`) per provider, chaining `Gemini (gemini-2.5-flash) -> Gemini Fallback (gemini-3.5-flash-lite) -> NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b) -> Curated Bank / Degraded Report`.
@@ -101,8 +101,8 @@ flowchart LR
 │   ├── src/main/resources/data/    # Curated interview questions & coding problems JSON
 │   ├── src/test/java/com/mockmitra # JUnit 5, MockRestServiceServer & @WebMvcTest security suites
 │   └── Dockerfile                  # Multi-stage Maven build + Temurin 21 JRE runtime
-├── docs/                           # Phase 1 consistency benchmark, screenshots & demo walkthrough
-├── scripts/                        # Scoring consistency test script
+├── docs/                           # Scoring evaluation benchmark, screenshots & demo walkthrough
+├── scripts/                        # Cross-platform Node.js scoring consistency runner
 ├── docker-compose.yml              # MongoDB + Spring Boot + Nginx Frontend stack
 ├── render.yaml                     # Render Docker deployment spec
 └── .env.example                    # Environment variables template

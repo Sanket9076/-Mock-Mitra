@@ -1,4 +1,4 @@
-# Phase 1 — Structured AI Scoring & Consistency Results
+# Structured AI Scoring & Evaluation Results
 
 ## What Changed
 1. **Anchored Rubric (`EvaluationRubric.FIXED_RUBRIC_PROMPT`):**
@@ -15,7 +15,7 @@
 
 ## Consistency Benchmark Results
 
-- **Script:** `scripts/test-scoring-consistency.ps1`
+- **Script:** `node scripts/test-scoring-consistency.mjs`
 - **Model:** Google Gemini `gemini-2.5-flash` (`temperature = 0.2`, `responseSchema` enabled)
 - **Endpoint:** `POST /api/interview/evaluate-answer`
 - **Runs:** `5` independent calls with identical Q&A payload:
