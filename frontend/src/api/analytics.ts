@@ -56,8 +56,8 @@ export interface UserAnalyticsResponse {
   recommended_topics: RecommendedTopicItem[];
 }
 
-export const getUserAnalytics = async (username: string): Promise<UserAnalyticsResponse> => {
-  const response = await http.get<UserAnalyticsResponse>(`${API_ENDPOINTS.analytics}/${encodeURIComponent(username)}`);
+export const getUserAnalytics = async (): Promise<UserAnalyticsResponse> => {
+  const response = await http.get<UserAnalyticsResponse>(`${API_ENDPOINTS.analytics}/me`);
   return response.data;
 };
 

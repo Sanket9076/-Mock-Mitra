@@ -412,9 +412,8 @@ export const Interview = () => {
       const effectiveCoding = overrideCoding !== undefined ? overrideCoding : codingSubmission;
       setLoadingText("Compiling overall performance evaluation...");
       try {
-          const username = localStorage.getItem('mock_mitra_user') || 'Anonymous';
-          // Send all QnAs (and optional coding submission) to backend for macro evaluation and storage
-          const report = await submitAndAnalyze(username, techStack, fullHistory, effectiveCoding || undefined);
+          // Send all QnAs (and optional coding submission); backend derives user from JWT principal
+          const report = await submitAndAnalyze(techStack, fullHistory, effectiveCoding || undefined);
           setFinalReport(report);
           if (isResumeTrack) {
               clearCachedResumeProfile();

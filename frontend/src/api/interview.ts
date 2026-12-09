@@ -25,13 +25,11 @@ export const generateQuestion = async (
 };
 
 export const submitAndAnalyze = async (
-  username: string,
   techStack: string,
   qnaHistory: any[],
   codingSubmission?: any
 ) => {
   const response = await http.post(`${BASE_URL}/submit-and-analyze`, {
-    username,
     techStack,
     qnaHistory,
     codingSubmission
@@ -39,7 +37,7 @@ export const submitAndAnalyze = async (
   return response.data;
 };
 
-export const getInterviewHistory = async (username: string) => {
-    const response = await http.get(`${BASE_URL}/history/${username}`);
-    return response.data;
+export const getInterviewHistory = async () => {
+  const response = await http.get(`${BASE_URL}/history/me`);
+  return response.data;
 };

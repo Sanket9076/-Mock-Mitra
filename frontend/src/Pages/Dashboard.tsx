@@ -178,8 +178,8 @@ export const Dashboard = () => {
   const fetchHistory = async () => {
     try {
       const [historyData, analyticsData] = await Promise.all([
-        getInterviewHistory(username),
-        getUserAnalytics(username).catch(() => null)
+        getInterviewHistory(),
+        getUserAnalytics().catch(() => null)
       ]);
       setHistory(historyData);
       if (analyticsData) {
