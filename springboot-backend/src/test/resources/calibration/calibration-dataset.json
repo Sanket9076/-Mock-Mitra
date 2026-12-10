@@ -1,0 +1,326 @@
+[
+  {
+    "id": "java-1-weak",
+    "track": "java",
+    "question": "Explain the difference between == and .equals() in Java and why hashCode() matters.",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Both are used for checking if two things are equal in Java. I mostly use == for everything."
+  },
+  {
+    "id": "java-1-medium",
+    "track": "java",
+    "question": "Explain the difference between == and .equals() in Java and why hashCode() matters.",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "== checks whether two variables point to the same object reference in memory, whereas .equals() compares the logical content of two objects. When overriding equals(), you also override hashCode() so HashMap works."
+  },
+  {
+    "id": "java-1-strong",
+    "track": "java",
+    "question": "Explain the difference between == and .equals() in Java and why hashCode() matters.",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "In Java, == compares primitive values or object reference addresses, while .equals() checks logical equality defined by the class. By the Object contract, equal objects under .equals() must return identical hashCode() integers; otherwise hash-based collections like HashMap and HashSet route logically equal keys into different buckets, breaking lookup, deduplication, and cache hits."
+  },
+  {
+    "id": "java-2-weak",
+    "track": "java",
+    "question": "What is the N+1 select problem in JPA/Hibernate and how do you fix it?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "N+1 happens when database queries are slow in Spring Boot because of too many tables. You can fix it by increasing database RAM."
+  },
+  {
+    "id": "java-2-medium",
+    "track": "java",
+    "question": "What is the N+1 select problem in JPA/Hibernate and how do you fix it?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "N+1 occurs when JPA executes one query for parent entities and then N additional queries for each parent's lazy child collection. It can be solved using JOIN FETCH in JPQL or @EntityGraph."
+  },
+  {
+    "id": "java-2-strong",
+    "track": "java",
+    "question": "What is the N+1 select problem in JPA/Hibernate and how do you fix it?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "The N+1 select problem occurs when Hibernate executes 1 query to load N parent rows and then triggers N separate lazy-loading queries when accessing an associated collection per row. Solutions include JPQL JOIN FETCH or @EntityGraph for single-shot fetching, @BatchSize for paginated associations where JOIN FETCH causes Cartesian row multiplication and in-memory pagination warnings, or DTO projections when read-only fields suffice."
+  },
+  {
+    "id": "java-3-weak",
+    "track": "java",
+    "question": "How does ConcurrentHashMap achieve thread safety in Java 8+ without locking the entire map?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "ConcurrentHashMap uses synchronized on all methods so only one thread accesses the map safely at a time."
+  },
+  {
+    "id": "java-3-medium",
+    "track": "java",
+    "question": "How does ConcurrentHashMap achieve thread safety in Java 8+ without locking the entire map?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "In Java 8+, ConcurrentHashMap avoids global locking by using CAS operations for empty buckets and synchronizing only on the head node of a bucket during writes, while reads are mostly lock-free using volatile fields."
+  },
+  {
+    "id": "java-3-strong",
+    "track": "java",
+    "question": "How does ConcurrentHashMap achieve thread safety in Java 8+ without locking the entire map?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Java 8 ConcurrentHashMap replaced Java 7 segment arrays with fine-grained per-bin synchronization on the Node[] table. Reads traverse volatile Node next/val references without locking; empty-bin inserts use lock-free Compare-And-Swap (CAS), and colliding writes synchronize solely on the bin's head node (converting long chains >= 8 into TreeBins when capacity >= 64), enabling high concurrency alongside cooperative multi-threaded table resizing."
+  },
+  {
+    "id": "mern-1-weak",
+    "track": "mern",
+    "question": "What is the difference between React state and props, and why should state updates be treated as immutable?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "State and props both hold variables in React components. Mutating state arrays directly with push is faster."
+  },
+  {
+    "id": "mern-1-medium",
+    "track": "mern",
+    "question": "What is the difference between React state and props, and why should state updates be treated as immutable?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "Props are read-only inputs passed from parent components, whereas state is internal mutable-over-time data managed by a component. Updating state immutably lets React detect reference changes via Object.is and trigger re-renders reliably."
+  },
+  {
+    "id": "mern-1-strong",
+    "track": "mern",
+    "question": "What is the difference between React state and props, and why should state updates be treated as immutable?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Props are read-only inputs flowing downward from parent to child, while state represents local component data owned and updated via useState or useReducer. React uses shallow Object.is reference comparisons in reconciliation, memo, and dependency arrays; mutating objects in place keeps the same reference, skipping re-renders or breaking hooks, whereas returning new copies preserves predictable rendering and undo/time-travel debugging."
+  },
+  {
+    "id": "mern-2-weak",
+    "track": "mern",
+    "question": "When would you choose embedding versus referencing documents in MongoDB schema design?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Always embed everything inside one MongoDB document because MongoDB does not have joins."
+  },
+  {
+    "id": "mern-2-medium",
+    "track": "mern",
+    "question": "When would you choose embedding versus referencing documents in MongoDB schema design?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "Embed subdocuments for one-to-one or bounded one-to-few data accessed together in one read. Use references with ObjectId when relationships are unbounded one-to-many or many-to-many to avoid hitting the 16 MB BSON document limit."
+  },
+  {
+    "id": "mern-2-strong",
+    "track": "mern",
+    "question": "When would you choose embedding versus referencing documents in MongoDB schema design?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Choose embedding when child data has a bounded cardinality, is owned by the parent lifecycle, and is queried together, giving single-document atomic writes and zero join latency. Choose normalized ObjectId references (with $lookup or application-level joins) for unbounded one-to-squillions arrays, shared entities updated independently, or when approaching MongoDB's 16 MB document limit and working-set RAM bloat; hybrid patterns duplicate small immutable snapshots while referencing full records."
+  },
+  {
+    "id": "mern-3-weak",
+    "track": "mern",
+    "question": "How does React.lazy with Suspense improve initial bundle performance and what happens on network errors?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "React.lazy makes React animations smooth. If the network fails, React automatically retries forever."
+  },
+  {
+    "id": "mern-3-medium",
+    "track": "mern",
+    "question": "How does React.lazy with Suspense improve initial bundle performance and what happens on network errors?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "React.lazy code-splits a component into a separate JS chunk fetched only when rendered, shrinking the initial bundle. Suspense displays a fallback UI while loading, and an ErrorBoundary catches chunk-load failures."
+  },
+  {
+    "id": "mern-3-strong",
+    "track": "mern",
+    "question": "How does React.lazy with Suspense improve initial bundle performance and what happens on network errors?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "React.lazy wraps dynamic import() calls so bundlers like Vite emit separate route or heavy-widget chunks (such as Monaco or 3D canvases) deferred from the critical initial bundle, lowering First Contentful Paint and Time to Interactive. Wrapping lazy trees in Suspense renders a lightweight fallback until the promise resolves; pairing with a React ErrorBoundary prevents an uncaught chunk network failure or stale deploy hash from crashing the whole SPA."
+  },
+  {
+    "id": "node-1-weak",
+    "track": "node",
+    "question": "Explain the Node.js event loop and the ordering between process.nextTick, Promises, and setTimeout.",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Node.js runs multiple threads for every request and setTimeout always runs before promises."
+  },
+  {
+    "id": "node-1-medium",
+    "track": "node",
+    "question": "Explain the Node.js event loop and the ordering between process.nextTick, Promises, and setTimeout.",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "Node.js executes JavaScript on a single thread via the libuv event loop. Microtasks like process.nextTick and Promise callbacks run after the current operation before moving to the next event loop phase such as timers (setTimeout)."
+  },
+  {
+    "id": "node-1-strong",
+    "track": "node",
+    "question": "Explain the Node.js event loop and the ordering between process.nextTick, Promises, and setTimeout.",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Node.js delegates non-blocking I/O to OS kernels or the libuv thread pool while JS callbacks execute single-threaded across libuv phases (timers, pending callbacks, poll, check/setImmediate, close). Between phases, Node drains microtask queues: process.nextTick queue runs first, followed by Promise microtasks, before macrotasks like setTimeout(0) or setImmediate; recursive nextTick calls can therefore starve the I/O poll phase."
+  },
+  {
+    "id": "node-2-weak",
+    "track": "node",
+    "question": "How would you design a sliding-window API rate limiter for a distributed backend?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Just store request counts inside a JavaScript object on each server and reset it whenever the server restarts."
+  },
+  {
+    "id": "node-2-medium",
+    "track": "node",
+    "question": "How would you design a sliding-window API rate limiter for a distributed backend?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "Use Redis shared across backend instances with sorted sets storing request timestamps per client key, removing timestamps older than the window and returning HTTP 429 with Retry-After when the count exceeds the limit."
+  },
+  {
+    "id": "node-2-strong",
+    "track": "node",
+    "question": "How would you design a sliding-window API rate limiter for a distributed backend?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "For multi-instance backends, keep counters in Redis rather than local JVM/Node memory, executing an atomic Lua script over a sorted set (ZREMRANGEBYSCORE old timestamps, ZCARD check, ZADD current timestamp, EXPIRE TTL) or a sliding-window counter approximation to avoid fixed-window boundary bursts without race conditions. Derive client keys safely via authenticated principal or trusted-proxy hop count (ignoring spoofable leftmost X-Forwarded-For), and return HTTP 429 with Retry-After headers."
+  },
+  {
+    "id": "node-3-weak",
+    "track": "node",
+    "question": "Explain how JWT authentication works and the security trade-offs of storing JWTs in localStorage vs HttpOnly cookies.",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "JWT encrypts the user password in localStorage so nobody can read it and it never expires."
+  },
+  {
+    "id": "node-3-medium",
+    "track": "node",
+    "question": "Explain how JWT authentication works and the security trade-offs of storing JWTs in localStorage vs HttpOnly cookies.",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "A JWT has a header, Base64-encoded claims payload, and HMAC/RSA signature verified statelessly by the server. Storing JWTs in localStorage prevents CSRF but exposes tokens to XSS, whereas HttpOnly cookies protect against XSS but need CSRF mitigations."
+  },
+  {
+    "id": "node-3-strong",
+    "track": "node",
+    "question": "Explain how JWT authentication works and the security trade-offs of storing JWTs in localStorage vs HttpOnly cookies.",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "JWTs are signed (not encrypted unless JWE) Base64URL tokens containing header, claims, and cryptographic signature verified via server secret/public key without session lookups. Storing JWTs in localStorage avoids CSRF because Authorization headers are never sent automatically, but any XSS vulnerability can exfiltrate the token; HttpOnly+Secure+SameSite cookies shield tokens from JS access while requiring CSRF protection, short TTLs, and refresh/revocation strategies."
+  },
+  {
+    "id": "data-1-weak",
+    "track": "data-analyst",
+    "question": "Explain the difference between INNER JOIN and LEFT JOIN, and WHERE vs HAVING in SQL.",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "INNER JOIN and LEFT JOIN both combine two tables the same way, and WHERE is just an alias for HAVING."
+  },
+  {
+    "id": "data-1-medium",
+    "track": "data-analyst",
+    "question": "Explain the difference between INNER JOIN and LEFT JOIN, and WHERE vs HAVING in SQL.",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "INNER JOIN returns only rows matching in both tables, while LEFT JOIN keeps all rows from the left table and fills unmatched right columns with NULL. WHERE filters rows before GROUP BY aggregation, whereas HAVING filters grouped aggregate results."
+  },
+  {
+    "id": "data-1-strong",
+    "track": "data-analyst",
+    "question": "Explain the difference between INNER JOIN and LEFT JOIN, and WHERE vs HAVING in SQL.",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "INNER JOIN emits only tuples satisfying the join predicate in both tables, whereas LEFT JOIN preserves every row from the left relation and yields NULLs for right-table columns when no match exists (note: placing a right-table filter in WHERE instead of ON unintentionally turns a LEFT JOIN into an INNER JOIN). Following SQL execution order, WHERE filters individual rows prior to GROUP BY, reducing work early, while HAVING filters post-aggregation groups using aggregate expressions like COUNT(*) or AVG(score)."
+  },
+  {
+    "id": "data-2-weak",
+    "track": "data-analyst",
+    "question": "How do SQL Window Functions differ from GROUP BY aggregations, and give a real use case for ROW_NUMBER() vs DENSE_RANK()?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Window functions are the same as GROUP BY and delete duplicate rows from a table."
+  },
+  {
+    "id": "data-2-medium",
+    "track": "data-analyst",
+    "question": "How do SQL Window Functions differ from GROUP BY aggregations, and give a real use case for ROW_NUMBER() vs DENSE_RANK()?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "GROUP BY collapses rows into one output row per group, while window functions with OVER(PARTITION BY ... ORDER BY ...) compute rankings or running totals without collapsing rows. ROW_NUMBER assigns unique sequential numbers even on ties, while DENSE_RANK assigns equal rank on ties without gaps."
+  },
+  {
+    "id": "data-2-strong",
+    "track": "data-analyst",
+    "question": "How do SQL Window Functions differ from GROUP BY aggregations, and give a real use case for ROW_NUMBER() vs DENSE_RANK()?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Unlike GROUP BY which collapses rows to group granularity, window functions compute aggregates or rankings across a logical frame defined by OVER(PARTITION BY ... ORDER BY ...) while retaining every original row. Use ROW_NUMBER() to deduplicate latest events per user (e.g., rn = 1 by updated_at DESC) where exactly one winner is required, and DENSE_RANK() for top-N salary/leaderboard tiers per department so tied candidates share the same rank without skipping subsequent rank numbers."
+  },
+  {
+    "id": "data-3-weak",
+    "track": "data-analyst",
+    "question": "Why are database B-Tree indexes fast for reads, and when can over-indexing hurt performance?",
+    "tier": "weak",
+    "expectedMin": 0,
+    "expectedMax": 40,
+    "answer": "Indexes store a backup copy of the table so we should index every single column in every table."
+  },
+  {
+    "id": "data-3-medium",
+    "track": "data-analyst",
+    "question": "Why are database B-Tree indexes fast for reads, and when can over-indexing hurt performance?",
+    "tier": "medium",
+    "expectedMin": 41,
+    "expectedMax": 75,
+    "answer": "B-Tree indexes keep sorted keys in a balanced tree for O(log n) equality and range lookups instead of full table scans. Over-indexing slows down INSERT, UPDATE, and DELETE writes because every index must be updated and consumes extra disk/RAM."
+  },
+  {
+    "id": "data-3-strong",
+    "track": "data-analyst",
+    "question": "Why are database B-Tree indexes fast for reads, and when can over-indexing hurt performance?",
+    "tier": "strong",
+    "expectedMin": 75,
+    "expectedMax": 100,
+    "answer": "Balanced B-Tree indexes maintain sorted leaf nodes linked sequentially, enabling O(log n) point lookups, prefix matching, ORDER BY avoidance, and fast range scans instead of O(n) sequential disk reads. Over-indexing degrades write throughput on INSERT/UPDATE/DELETE via write amplification and lock contention, wastes buffer-pool RAM, and can confuse query planners on low-cardinality columns where sequential scans outperform random index heap fetches."
+  }
+]
