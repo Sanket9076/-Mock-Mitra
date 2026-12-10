@@ -237,6 +237,7 @@ class InterviewApiTests {
                 "question_feedback", List.of(Map.of(
                         "question", "What is JVM?",
                         "score", 85,
+                        "evidence_quote", "Java Virtual Machine executes bytecode",
                         "strengths", List.of("Correct bytecode execution summary"),
                         "weaknesses", List.of("Did not explain JIT optimization"),
                         "ideal_answer_summary", "The JVM loads, verifies, and executes bytecode via interpreter and JIT compiler with managed GC."
@@ -278,6 +279,7 @@ class InterviewApiTests {
                 "strengths", List.of("Distinguished reference vs value equality"),
                 "weaknesses", List.of("Omitted hashCode contract"),
                 "improvements", List.of("Mention equals/hashCode contract"),
+                "evidence_quote", "== checks references",
                 "ideal_answer_summary", "== compares object references while equals() compares logical equality and must preserve the hashCode contract."
         ));
 

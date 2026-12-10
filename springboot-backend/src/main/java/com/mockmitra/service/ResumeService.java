@@ -56,8 +56,22 @@ public class ResumeService {
             String experienceSummary,
             Instant uploadedAt,
             Instant expiresAt,
-            boolean degraded
+            boolean degraded,
+            boolean suspiciousInput,
+            List<String> suspiciousFlags
     ) {
+        public ResumeProfile(
+                String fileName,
+                String targetTrack,
+                List<String> skills,
+                List<ResumeProject> projects,
+                String experienceSummary,
+                Instant uploadedAt,
+                Instant expiresAt,
+                boolean degraded) {
+            this(fileName, targetTrack, skills, projects, experienceSummary, uploadedAt, expiresAt, degraded, false, List.of());
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("hasResume", true);
@@ -69,6 +83,8 @@ public class ResumeService {
             map.put("uploadedAt", uploadedAt.toString());
             map.put("expiresAt", expiresAt.toString());
             map.put("degraded", degraded);
+            map.put("suspiciousInput", suspiciousInput);
+            map.put("suspiciousFlags", suspiciousFlags);
             return map;
         }
     }
@@ -213,22 +229,30 @@ public class ResumeService {
     }
 
     private ResumeProfile analyzeResumeText(String fileName, String extractedText, String requestedTrack) {
+        List<String> suspiciousFlags = PromptSecurity.detectSuspiciousPatterns(extractedText);
+        if (!suspiciousFlags.isEmpty()) {
+            log.warn("Suspicious prompt-injection patterns detected in uploaded resume {}: {}", sanitizeFileName(fileName), suspiciousFlags);
+        }
+
         String prompt = """
                 You are an expert technical recruiter. Analyze this candidate resume text and extract structured information for a technical interview.
                 Focus ONLY on technical skills, projects, experience summary, and the closest interview track among:
                 "mern", "node", "java", "data-analyst".
 
-                Resume text:
-                ---
                 %s
-                ---
+
+                Untrusted candidate resume text:
+                %s
 
                 Return ONLY JSON matching the schema with:
                 - skills: 4-15 concrete technical skills/frameworks/tools found on the resume
                 - projects: 1-5 notable projects from the resume with `name`, `summary` (1-2 sentences), and `tech_stack` array
                 - recommended_track: one of "mern", "node", "java", "data-analyst"
                 - experience_summary: 1-2 sentence summary of candidate level and primary engineering focus"""
-                .formatted(extractedText);
+                .formatted(
+                        PromptSecurity.UNTRUSTED_DATA_SYSTEM_RULE,
+                        PromptSecurity.wrapUntrusted("resume_text", extractedText)
+                );
 
         Instant now = clock.instant();
         Instant expiresAt = now.plus(ttlMinutes, ChronoUnit.MINUTES);
@@ -257,11 +281,13 @@ public class ResumeService {
                     summary,
                     now,
                     expiresAt,
-                    false
+                    false,
+                    !suspiciousFlags.isEmpty(),
+                    suspiciousFlags
             );
         } catch (Exception e) {
             log.warn("AI resume extraction failed ({}), using heuristic keyword fallback.", e.getMessage());
-            return extractHeuristicProfile(sanitizeFileName(fileName), extractedText, requestedTrack, now, expiresAt);
+            return extractHeuristicProfile(sanitizeFileName(fileName), extractedText, requestedTrack, now, expiresAt, suspiciousFlags);
         }
     }
 
@@ -270,7 +296,8 @@ public class ResumeService {
             String text,
             String requestedTrack,
             Instant now,
-            Instant expiresAt) {
+            Instant expiresAt,
+            List<String> suspiciousFlags) {
         String lower = text.toLowerCase(Locale.ROOT);
         Set<String> matchedSkills = new LinkedHashSet<>();
         for (String skill : KNOWN_SKILLS) {
@@ -299,7 +326,9 @@ public class ResumeService {
                 "Extracted " + skillsList.size() + " key skills for " + resolvedTrack + " interview.",
                 now,
                 expiresAt,
-                true
+                true,
+                !suspiciousFlags.isEmpty(),
+                suspiciousFlags
         );
     }
 

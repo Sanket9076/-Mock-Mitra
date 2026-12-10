@@ -67,6 +67,7 @@ class InterviewServiceTest {
                 "question_feedback", List.of(Map.of(
                         "question", "What is JVM?",
                         "score", 86,
+                        "evidence_quote", "Executes Java bytecode.",
                         "strengths", List.of("Accurate bytecode explanation"),
                         "weaknesses", List.of("Missed JIT compilation"),
                         "ideal_answer_summary", "The JVM loads, verifies, and executes Java bytecode using JIT compilation and GC."
@@ -120,6 +121,7 @@ class InterviewServiceTest {
                 "strengths", List.of("Clear explanation"),
                 "weaknesses", List.of("Missing example"),
                 "improvements", List.of("Add a code sample"),
+                "evidence_quote", "Stateless HTTP APIs.",
                 "ideal_answer_summary", "Concise summary."
         ));
 
@@ -247,6 +249,7 @@ class InterviewServiceTest {
                 "question_feedback", List.of(Map.of(
                         "question", "Explain hashing.",
                         "score", 84,
+                        "evidence_quote", "Key to bucket mapping.",
                         "strengths", List.of("Clear"),
                         "weaknesses", List.of("Brief"),
                         "ideal_answer_summary", "Hashes map keys in O(1) average."

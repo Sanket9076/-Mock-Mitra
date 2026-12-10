@@ -3,6 +3,7 @@ package com.mockmitra.service;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,11 +70,12 @@ public final class EvaluationRubric {
                 "properties", Map.of(
                         "question", Map.of("type", "STRING"),
                         "score", intScoreSchema(),
+                        "evidence_quote", Map.of("type", "STRING"),
                         "strengths", stringArraySchema(),
                         "weaknesses", stringArraySchema(),
                         "ideal_answer_summary", Map.of("type", "STRING")
                 ),
-                "required", List.of("question", "score", "strengths", "weaknesses", "ideal_answer_summary")
+                "required", List.of("question", "score", "evidence_quote", "strengths", "weaknesses", "ideal_answer_summary")
         );
 
         Map<String, Object> properties = new HashMap<>();
@@ -116,6 +118,7 @@ public final class EvaluationRubric {
         Map<String, Object> properties = new HashMap<>();
         properties.put("score", intScoreSchema());
         properties.put("metrics", metricsSchema);
+        properties.put("evidence_quote", Map.of("type", "STRING"));
         properties.put("strengths", stringArraySchema());
         properties.put("weaknesses", stringArraySchema());
         properties.put("improvements", stringArraySchema());
@@ -124,7 +127,7 @@ public final class EvaluationRubric {
         return Map.of(
                 "type", "OBJECT",
                 "properties", properties,
-                "required", List.of("score", "metrics", "strengths", "weaknesses", "improvements", "ideal_answer_summary")
+                "required", List.of("score", "metrics", "evidence_quote", "strengths", "weaknesses", "improvements", "ideal_answer_summary")
         );
     }
 
@@ -137,6 +140,10 @@ public final class EvaluationRubric {
     }
 
     public static boolean isValidFinalReport(Map<String, Object> data) {
+        return isValidFinalReport(data, null);
+    }
+
+    public static boolean isValidFinalReport(Map<String, Object> data, List<Map<String, Object>> qnaHistory) {
         if (data == null || !(data.get("overall_score") instanceof Number)) {
             return false;
         }
@@ -151,28 +158,111 @@ public final class EvaluationRubric {
         if (!hasAllMetrics) {
             return false;
         }
-        return data.get("section_analysis") instanceof List<?>
-                && data.get("question_feedback") instanceof List<?>
-                && data.get("weak_areas") instanceof List<?>
-                && data.get("improvement_plan") instanceof List<?>
-                && data.get("personalized_tips") instanceof List<?>;
+        if (!(data.get("section_analysis") instanceof List<?>)
+                || !(data.get("question_feedback") instanceof List<?> feedbackList)
+                || !(data.get("weak_areas") instanceof List<?>)
+                || !(data.get("improvement_plan") instanceof List<?>)
+                || !(data.get("personalized_tips") instanceof List<?>)) {
+            return false;
+        }
+        for (int i = 0; i < feedbackList.size(); i++) {
+            if (!(feedbackList.get(i) instanceof Map<?, ?> qf)) {
+                return false;
+            }
+            if (!(qf.get("evidence_quote") instanceof String quote)) {
+                return false;
+            }
+            if (qnaHistory != null && !qnaHistory.isEmpty()) {
+                String answer = findAnswerForFeedback(qf, i, qnaHistory);
+                if (answer != null && !isEvidenceQuoteGrounded(quote, answer, clampScore(qf.get("score")))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     public static boolean isValidSingleEvaluation(Map<String, Object> data) {
+        return isValidSingleEvaluation(data, null);
+    }
+
+    public static boolean isValidSingleEvaluation(Map<String, Object> data, String candidateAnswer) {
         if (data == null || !(data.get("score") instanceof Number)) {
             return false;
         }
         if (!(data.get("metrics") instanceof Map<?, ?> metrics)) {
             return false;
         }
-        return metrics.get("communication") instanceof Number
+        boolean baseValid = metrics.get("communication") instanceof Number
                 && (metrics.get("technical_depth") instanceof Number || metrics.get("technical") instanceof Number)
                 && metrics.get("correctness") instanceof Number
                 && metrics.get("confidence") instanceof Number
                 && metrics.get("overall") instanceof Number
+                && data.get("evidence_quote") instanceof String
                 && data.get("strengths") instanceof List<?>
                 && data.get("weaknesses") instanceof List<?>
                 && (data.get("ideal_answer_summary") instanceof String || data.get("ideal_answer") instanceof String);
+        if (!baseValid) {
+            return false;
+        }
+        if (candidateAnswer != null) {
+            return isEvidenceQuoteGrounded((String) data.get("evidence_quote"), candidateAnswer, clampScore(data.get("score")));
+        }
+        return true;
+    }
+
+    public static boolean isEvidenceQuoteGrounded(String evidenceQuote, String candidateAnswer) {
+        return isEvidenceQuoteGrounded(evidenceQuote, candidateAnswer, -1);
+    }
+
+    public static boolean isEvidenceQuoteGrounded(String evidenceQuote, String candidateAnswer, int score) {
+        String normalizedAnswer = normalizeForQuoteMatch(candidateAnswer);
+        String normalizedSanitized = normalizeForQuoteMatch(PromptSecurity.sanitizeUntrustedText(candidateAnswer));
+        String normalizedQuote = normalizeForQuoteMatch(evidenceQuote);
+
+        if (normalizedAnswer.isEmpty() || "[timeout / no response]".equals(normalizedAnswer)) {
+            return (normalizedQuote.isEmpty() || "[no answer]".equals(normalizedQuote)) && (score < 0 || score <= 20);
+        }
+        if (normalizedQuote.isEmpty()) {
+            return false;
+        }
+        int minQuoteLen = normalizedAnswer.length() < 4 ? normalizedAnswer.length() : 4;
+        if (normalizedQuote.length() < minQuoteLen) {
+            return false;
+        }
+        return normalizedAnswer.contains(normalizedQuote) || normalizedSanitized.contains(normalizedQuote);
+    }
+
+    private static String normalizeForQuoteMatch(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw
+                .replace('“', '"')
+                .replace('”', '"')
+                .replace('‘', '\'')
+                .replace('’', '\'')
+                .replaceAll("\\s+", " ")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private static String findAnswerForFeedback(Map<?, ?> qf, int index, List<Map<String, Object>> qnaHistory) {
+        String qText = qf.get("question") instanceof String s ? s.trim() : "";
+        if (!qText.isEmpty()) {
+            for (Map<String, Object> item : qnaHistory) {
+                Object rawQ = item.get("question");
+                if (rawQ instanceof String hq && hq.trim().equalsIgnoreCase(qText)) {
+                    Object ans = item.get("answer");
+                    return ans != null ? String.valueOf(ans) : "";
+                }
+            }
+        }
+        if (index < qnaHistory.size()) {
+            Object ans = qnaHistory.get(index).get("answer");
+            return ans != null ? String.valueOf(ans) : "";
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
@@ -218,6 +308,7 @@ public final class EvaluationRubric {
                 if (item instanceof Map<?, ?> qf) {
                     Map<String, Object> entry = new HashMap<>((Map<String, Object>) qf);
                     entry.put("score", clampScore(qf.get("score")));
+                    entry.putIfAbsent("evidence_quote", "");
                     entry.putIfAbsent("strengths", List.of());
                     entry.putIfAbsent("weaknesses", List.of());
                     entry.putIfAbsent("ideal_answer_summary", "");
