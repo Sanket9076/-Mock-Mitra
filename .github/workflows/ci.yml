@@ -6,6 +6,7 @@ on:
       - main
       - feature/upgrades
       - "feature/**"
+      - "chore/**"
   pull_request:
     branches:
       - main
@@ -46,6 +47,11 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Production dependency vulnerability audit (non-blocking)
+        working-directory: frontend
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run Vitest unit and component tests
         working-directory: frontend
