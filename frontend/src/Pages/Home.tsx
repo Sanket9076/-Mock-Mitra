@@ -120,7 +120,7 @@ export const Home = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center min-h-screen py-20">
 
             {/* LEFT: Text Content */}
-            <div className="space-y-8 order-2 lg:order-1">
+            <div className="space-y-8 order-1">
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -198,7 +198,7 @@ export const Home = () => {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 1, delay: 0.3 }}
-              className="order-1 lg:order-2 relative h-[400px] md:h-[500px] lg:h-[600px]"
+              className="order-2 relative h-[400px] md:h-[500px] lg:h-[600px]"
             >
               {/* Glow halo behind the 3D scene */}
               <div className="absolute inset-0 bg-[#7C3AED]/10 blur-[80px] rounded-full" />

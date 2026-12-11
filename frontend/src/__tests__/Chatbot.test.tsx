@@ -18,9 +18,9 @@ describe('Chatbot Component', () => {
     vi.clearAllMocks();
   });
 
-  test('opens assistant panel, sends prompt, and renders AI response', async () => {
+  test('opens assistant panel, sends prompt, and renders formatted AI response', async () => {
     vi.mocked(http.post).mockResolvedValueOnce({
-      data: 'Use a hash map to achieve O(n) lookup time.'
+      data: '**Tip:** Use a hash map to achieve O(n) lookup time.'
     } as any);
 
     render(<Chatbot />);
@@ -32,7 +32,9 @@ describe('Chatbot Component', () => {
 
     expect(screen.getByText('How do I optimize Two Sum?')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText('Use a hash map to achieve O(n) lookup time.')).toBeInTheDocument();
+      const strong = screen.getByText('Tip:');
+      expect(strong.tagName).toBe('STRONG');
+      expect(screen.getByText(/Use a hash map to achieve O\(n\) lookup time\./i)).toBeInTheDocument();
     });
   });
 

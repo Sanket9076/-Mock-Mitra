@@ -4,6 +4,20 @@ import { HiXMark, HiPaperAirplane, HiCpuChip } from 'react-icons/hi2';
 import http, { extractApiError } from '../api/http';
 import { API_ENDPOINTS } from '../api/config';
 
+const renderFormattedText = (text: string) => {
+  const parts = String(text ?? '').split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+};
+
 export const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<{sender: 'bot' | 'user', text: string}[]>([
@@ -80,12 +94,12 @@ export const Chatbot = () => {
                   key={idx}
                   className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div className={`max-w-[85%] p-4 text-sm font-medium leading-relaxed shadow-lg ${
+                  <div className={`max-w-[85%] p-4 text-sm font-medium leading-relaxed shadow-lg whitespace-pre-line ${
                     msg.sender === 'user' 
                       ? 'bg-[#7C3AED] text-white rounded-2xl rounded-tr-none' 
                       : 'bg-[#1f1f1f] border border-white/5 text-gray-200 rounded-2xl rounded-tl-none'
                   }`}>
-                    {msg.text}
+                    {renderFormattedText(msg.text)}
                   </div>
                 </div>
               ))}
