@@ -141,7 +141,7 @@ node scripts/test-scoring-consistency.mjs --base-url http://localhost:8080 --run
 - **Public Judge0 Instance Limits:** Without a dedicated self-hosted Judge0 instance or RapidAPI credentials (`JUDGE0_API_KEY`), shared `https://ce.judge0.com` enforces strict rate limits and variable queue latency during peak traffic.
 - **Single-Instance JVM Memory State:** Caffeine rate-limit buckets (`RateLimitService`) and ephemeral resume profiles (`ResumeService`) live in single-JVM memory; scaling horizontally beyond one backend container requires externalizing both to Redis.
 - **Browser Web Speech API Support:** Live voice transcription relies on `react-speech-recognition` (Web Speech API), which requires microphone access and works best in Chromium browsers.
-- **Frontend Production Dependency Advisories:** Vite migration eliminated `94` legacy Create React App findings (`98` -> `4` via `npm audit --omit=dev`). The remaining `2 moderate, 2 high` advisories stem from `monaco-editor` -> `dompurify` and `react-router-dom` `6.x` -> `7.x` (a breaking major router upgrade); CI tracks `npm audit --omit=dev --audit-level=high` as a non-blocking report alongside weekly Dependabot PRs.
+- **Static Coding Problem Bank:** Currently uses 8 curated problems across the 4 tracks; future work includes AI-generated follow-up coding challenges tailored to weak topics. *(Production npm dependencies now report `0` vulnerabilities via `npm audit --omit=dev` after migrating to Vite 6, upgrading `react-router-dom` to `^7.18.7`, and overriding `dompurify` to `^3.5.1`.)*
 
 ---
 
