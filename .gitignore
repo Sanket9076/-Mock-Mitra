@@ -17,8 +17,6 @@ frontend/build/
 springboot-backend/target/
 
 # Environment & Secrets
-.env
-.env.*
 !.env.example
 
 # Logs
@@ -29,7 +27,6 @@ yarn-error.log*
 
 # IDE & OS
 .DS_Store
-.vscode/
 .idea/
 *.iml
 *.suo
@@ -37,3 +34,4 @@ yarn-error.log*
 *.njsproj
 *.sln
 *.sw?
+config.bat
